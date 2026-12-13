@@ -10,13 +10,17 @@ import type { ClassInfo, ImageRecord } from '@shared/domain'
 import { toImageUrl } from '@shared/imageUrl'
 import { collidingClassKeys } from '../features/review/keys'
 import BoxStage from './BoxStage'
+import ZoomClassPanel from './ZoomClassPanel'
 import {
-  applyClass, clampZoom, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty, maxZoomFor, MIN_ZOOM,
+  applyClass, clampZoom, deleteBoxes, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty, maxZoomFor, MIN_ZOOM,
   moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom, viewPointAt,
   panScroll, SAVE_TRAIN_KEY, wheelZoom, type EditState, type ViewSpot
 } from './editModel'
 import { fitScale, useElementSize, useLoadedImage } from './hooks'
 import { SELECTED_COLOR, type Shape } from './shapes'
+
+const GT_COLOR = '#29b6f6'
+const HOVER_COLOR = '#ffeb3b'
 
 type Action =
   | { t: 'select'; id: string | null }
@@ -24,6 +28,7 @@ type Action =
   | { t: 'release'; view: { width: number; height: number } }
   | { t: 'class'; classId: number }
   | { t: 'delete' }
+  | { t: 'deleteIds'; ids: string[] }
   | { t: 'preds'; record: ImageRecord }
 
 function reducer(state: EditState, a: Action): EditState {
@@ -34,6 +39,7 @@ function reducer(state: EditState, a: Action): EditState {
     case 'release': return releaseDraw(state, a.view)
     case 'class': return applyClass(state, a.classId)
     case 'delete': return deleteSelected(state)
+    case 'deleteIds': return deleteBoxes(state, a.ids)
     case 'preds': return replaceWithPredictions(state, a.record.preds)
   }
 }
@@ -83,6 +89,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
   /** Shift + drag in progress: where it started (mouse and scroll). */
   const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   const [panning, setPanning] = useState(false)
+  /** Class panel hover: these boxes are drawn highlighted. */
+  const [hoverClass, setHoverClass] = useState<number | null>(null)
+  const [hoverBox, setHoverBox] = useState<string | null>(null)
   /** Latest zoom asked for, so wheel events that arrive before a re-render build on each other. */
   const zoomNow = useRef(MIN_ZOOM)
   const [zoomWanted, setZoomWanted] = useState(MIN_ZOOM)
@@ -163,10 +172,13 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
       id: `pred:${p.id}`, box: p, color: '#e040fb', dashed: true, strokeWidth: 1.5,
       tag: `${nameOf(p.classId)} ${String(Math.round(p.conf * 100))}`, tagBelow: true
     })),
-    ...state.boxes.map<Shape>((b) => ({
-      id: `gt:${b.id}`, box: b, color: b.id === state.selectedId ? SELECTED_COLOR : '#29b6f6',
-      dashed: false, strokeWidth: 3, tag: nameOf(b.classId)
-    })),
+    ...state.boxes.map<Shape>((b) => {
+      const hot = b.id === hoverBox || b.classId === hoverClass
+      return {
+        id: `gt:${b.id}`, box: b, color: b.id === state.selectedId ? SELECTED_COLOR : hot ? HOVER_COLOR : GT_COLOR,
+        dashed: false, strokeWidth: hot ? 5 : 3, tag: nameOf(b.classId)
+      }
+    }),
     ...(state.pending === null ? [] : [{ id: 'pending', box: state.pending, color: '#ffffff', dashed: true, strokeWidth: 2, tag: 'pick a class' }])
   ]
 
@@ -243,37 +255,59 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
                 </Box>
               )}
             </Box>
-          </Box>
-          <Box sx={{ width: 190, display: 'flex', flexDirection: 'column', gap: 0.5, overflow: 'auto' }}>
-            <Typography variant="caption">
-              Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel
-              zooms at the mouse; Ctrl +/− zooms on the selected box. Shift + drag moves the image.
-            </Typography>
-            {classes.map((c) => (
-              <Button key={c.id} variant="outlined" onClick={() => dispatch({ t: 'class', classId: c.id })}
-                disabled={state.pending === null && state.selectedId === null}>
-                {c.name}{c.key === undefined ? '' : ` (${c.key})`}
-              </Button>
-            ))}
-            <Button color="error" onClick={() => dispatch({ t: 'delete' })}
-              disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
-            <Typography variant="caption" sx={{ mt: 1 }} data-testid="zoom-label">
-              Zoom {Math.round(zoom * 100)}% (Ctrl + wheel, Ctrl + / Ctrl −, Ctrl 0 fits)
-            </Typography>
-            <Slider
-              size="small"
-              aria-label="Zoom"
-              min={MIN_ZOOM}
-              max={maxZoom}
-              step={0.05}
-              value={zoom}
-              disabled={maxZoom <= MIN_ZOOM}
-              valueLabelDisplay="auto"
-              valueLabelFormat={(v) => `${String(Math.round(v * 100))}%`}
-              onChange={(_e, v) => changeZoom(Array.isArray(v) ? (v[0] ?? MIN_ZOOM) : v)}
-              sx={{ mx: 1, width: 'auto' }}
+            <ZoomClassPanel
+              boxes={state.boxes}
+              classes={classes}
+              boxColor={GT_COLOR}
+              selectedId={state.selectedId}
+              onHoverGroup={setHoverClass}
+              onHoverBox={setHoverBox}
+              onPickGroup={(classId, shift) => {
+                const ids = state.boxes.filter((b) => b.classId === classId).map((b) => b.id)
+                if (shift) {
+                  setHoverClass(null)
+                  dispatch({ t: 'deleteIds', ids })
+                } else dispatch({ t: 'select', id: ids[0] ?? null })
+              }}
+              onPickBox={(box, shift) => {
+                if (shift) {
+                  setHoverBox(null)
+                  dispatch({ t: 'deleteIds', ids: [box.id] })
+                } else dispatch({ t: 'select', id: box.id })
+              }}
             />
           </Box>
+        </Box>
+        <Typography variant="caption" color="text.secondary">
+          Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel zooms at the mouse;
+          Ctrl +/− zooms on the selected box. Shift + drag moves the image. In the panel: click picks, Shift+click deletes.
+        </Typography>
+        <Box data-testid="edit-class-row" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+          {classes.map((c) => (
+            <Button key={c.id} size="small" variant="outlined" onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'class', classId: c.id }) }}
+              disabled={state.pending === null && state.selectedId === null}>
+              {c.name}{c.key === undefined ? '' : ` (${c.key})`}
+            </Button>
+          ))}
+          <Button size="small" color="error" onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'delete' }) }}
+            disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
+          <Box sx={{ flex: 1 }} />
+          <Typography variant="caption" data-testid="zoom-label" sx={{ whiteSpace: 'nowrap' }}>
+            Zoom {Math.round(zoom * 100)}% (Ctrl 0 fits)
+          </Typography>
+          <Slider
+            size="small"
+            aria-label="Zoom"
+            min={MIN_ZOOM}
+            max={maxZoom}
+            step={0.05}
+            value={zoom}
+            disabled={maxZoom <= MIN_ZOOM}
+            valueLabelDisplay="auto"
+            valueLabelFormat={(v) => `${String(Math.round(v * 100))}%`}
+            onChange={(_e, v) => changeZoom(Array.isArray(v) ? (v[0] ?? MIN_ZOOM) : v)}
+            sx={{ mx: 1.5, width: 200 }}
+          />
         </Box>
       </Box>
     </Dialog>

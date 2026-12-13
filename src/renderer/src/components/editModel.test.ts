@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { gt, pred } from '../testing/fixtures'
 import {
-  applyClass, clampZoom, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, dialogKeyAction, initEdit,
+  applyClass, clampZoom, deleteBoxes, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, dialogKeyAction, initEdit,
   isDirty, moveDraw, panScroll, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom,
   viewPointAt, wheelZoom
 } from './editModel'
@@ -53,6 +53,14 @@ describe('edit model', () => {
   it('deletes the selection', () => {
     const s = deleteSelected(selectBox(initEdit([gt('g0', 0, 0.3)]), 'g0'))
     expect(s.boxes).toHaveLength(0)
+  })
+  it('deletes boxes by id and clears a deleted selection', () => {
+    const start = selectBox(initEdit([gt('g0', 0, 0.1), gt('g1', 1, 0.3), gt('g2', 1, 0.5)]), 'g1')
+    const s = deleteBoxes(start, ['g1', 'g2'])
+    expect(s.boxes.map((b) => b.id)).toEqual(['g0'])
+    expect(s.selectedId).toBeNull()
+    expect(deleteBoxes(start, ['g0']).selectedId).toBe('g1')
+    expect(deleteBoxes(start, [])).toBe(start)
   })
   it('uses predictions as label and tracks dirtiness', () => {
     const original = [gt('g0', 0, 0.3)]
@@ -153,5 +161,34 @@ describe('edit zoom', () => {
     expect(wheelZoom(1, -10000, 0, 8)).toBeCloseTo(Math.exp(0.6))
     expect(wheelZoom(7.9, -300, 0, 8)).toBe(8)
     expect(wheelZoom(3, -100, 0, 2.5)).toBe(2.5)
+  })
+})
+
+describe('panScroll', () => {
+  it('keeps the scroll when the mouse did not move', () => {
+    expect(panScroll({ x: 100, y: 100, left: 50, top: 60 }, { x: 100, y: 100 })).toEqual({ left: 50, top: 60 })
+  })
+  it('dragging left and up scrolls right and down', () => {
+    expect(panScroll({ x: 500, y: 400, left: 300, top: 200 }, { x: 450, y: 350 })).toEqual({ left: 350, top: 250 })
+  })
+  it('dragging right and down scrolls left and up', () => {
+    expect(panScroll({ x: 500, y: 400, left: 300, top: 200 }, { x: 600, y: 450 })).toEqual({ left: 200, top: 150 })
+  })
+  it('a horizontal-only move keeps the top', () => {
+    expect(panScroll({ x: 500, y: 400, left: 300, top: 200 }, { x: 420, y: 400 })).toEqual({ left: 380, top: 200 })
+  })
+  it('clamps at 0 on both axes', () => {
+    expect(panScroll({ x: 500, y: 400, left: 300, top: 200 }, { x: 900, y: 700 })).toEqual({ left: 0, top: 0 })
+  })
+  it('clamps only the axis that would go negative', () => {
+    expect(panScroll({ x: 500, y: 400, left: 300, top: 200 }, { x: 900, y: 390 })).toEqual({ left: 0, top: 210 })
+  })
+  it('exactly reaching 0 gives 0', () => {
+    expect(panScroll({ x: 500, y: 400, left: 300, top: 200 }, { x: 800, y: 600 })).toEqual({ left: 0, top: 0 })
+  })
+  it('does not change the start object', () => {
+    const start = { x: 500, y: 400, left: 300, top: 200 }
+    panScroll(start, { x: 450, y: 350 })
+    expect(start).toEqual({ x: 500, y: 400, left: 300, top: 200 })
   })
 })

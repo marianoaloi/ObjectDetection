@@ -107,6 +107,14 @@ export function deleteSelected(state: EditState): EditState {
   return { ...state, boxes: state.boxes.filter((b) => b.id !== state.selectedId), selectedId: null }
 }
 
+/** Removes the boxes with these ids (the class panel's Shift+click); clears a removed selection. */
+export function deleteBoxes(state: EditState, ids: readonly string[]): EditState {
+  if (ids.length === 0) return state
+  const gone = new Set(ids)
+  const selectedId = state.selectedId !== null && gone.has(state.selectedId) ? null : state.selectedId
+  return { ...state, boxes: state.boxes.filter((b) => !gone.has(b.id)), selectedId }
+}
+
 /** Replaces the label with the predictions (ids renumbered, confidence dropped). */
 export function replaceWithPredictions(state: EditState, preds: readonly PredBox[]): EditState {
   const boxes = preds.map<GtBox>((p, i) => ({ id: `new-${String(state.nextId + i)}`, classId: p.classId, x: p.x, y: p.y, w: p.w, h: p.h }))
