@@ -1,0 +1,203 @@
+/** Side effects of the review screen: every disk change goes through window.api (main does it). */
+import type { GtBox, Split } from '@shared/domain'
+import type { OpenDatasetRequest } from '@shared/ipc'
+import type { AppDispatch, RootState } from '../../store/store'
+import { datasetFailed, datasetLoaded, datasetLoading, recordUpdated } from '../dataset/datasetSlice'
+import { errorMessage, toastPushed } from '../notifications/notificationsSlice'
+import { clampPosition } from './filtering'
+import { sanitizeFilters } from './filters'
+import {
+  busyChanged,
+  editClosed,
+  filtersReplaced,
+  panelCountSet,
+  positionSet
+} from './reviewSlice'
+import { selectCurrentRow, selectFilteredRows } from './selectors'
+
+export type AppThunk<R = void> = (dispatch: AppDispatch, getState: () => RootState) => Promise<R> | R
+
+const FILE_FILTERS = {
+  maloi: [{ name: 'Class set (.maloi)', extensions: ['maloi'] }],
+  config: [{ name: 'Config (config.config)', extensions: ['config'] }]
+}
+
+const toast = (severity: 'error' | 'info' | 'success' | 'warning', message: string) =>
+  toastPushed({ severity, message })
+
+/** Moves/saves run one at a time, each reading the "current" image when it actually starts. */
+let queue: Promise<unknown> = Promise.resolve()
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job)
+  queue = run.catch(() => undefined)
+  return run
+}
+
+/** Select the image `name` if it is in the filtered list; true when found. */
+export const jumpToName =
+  (name: string): AppThunk<boolean> =>
+  (dispatch, getState) => {
+    const index = selectFilteredRows(getState()).findIndex((row) => row.name === name)
+    if (index < 0) return false
+    dispatch(positionSet(index))
+    return true
+  }
+
+export const goNext = (): AppThunk => (dispatch, getState) => {
+  const state = getState()
+  const length = selectFilteredRows(state).length
+  dispatch(positionSet(clampPosition(state.review.position + 1, length)))
+}
+
+export const goPrev = (): AppThunk => (dispatch, getState) => {
+  const state = getState()
+  dispatch(positionSet(clampPosition(state.review.position - 1, selectFilteredRows(state).length)))
+}
+
+export const openDataset =
+  (request: OpenDatasetRequest, resumeName: string | null = null): AppThunk =>
+  async (dispatch) => {
+    dispatch(datasetLoading())
+    try {
+      const snapshot = await window.api.openDataset(request)
+      dispatch(datasetLoaded(snapshot))
+      if (resumeName !== null) dispatch(jumpToName(resumeName))
+      else dispatch(positionSet(0))
+      if (snapshot.warnings.length > 0) {
+        dispatch(toast('warning', `${String(snapshot.warnings.length)} warning(s): ${snapshot.warnings[0] ?? ''}`))
+      }
+    } catch (error: unknown) {
+      dispatch(datasetFailed(errorMessage(error)))
+      dispatch(toast('error', errorMessage(error)))
+    }
+  }
+
+/** Request that re-opens the current dataset with some fields replaced. */
+function reopenRequest(state: RootState, patch: Partial<OpenDatasetRequest>): OpenDatasetRequest | null {
+  const d = state.dataset
+  if (d.root === null) return null
+  return {
+    root: d.root,
+    maloiPath: d.classSet?.maloiPath ?? null,
+    configPath: d.classSet?.configPath ?? null,
+    runId: d.runId,
+    ...patch
+  }
+}
+
+export const chooseDataset = (): AppThunk => async (dispatch) => {
+  try {
+    const root = await window.api.pickFolder('Open a dataset folder (compare_results.db, images/, labels/)')
+    if (root !== null) await dispatch(openDataset({ root }))
+  } catch (error: unknown) {
+    dispatch(toast('error', errorMessage(error)))
+  }
+}
+
+export const chooseClassFile =
+  (kind: 'maloi' | 'config'): AppThunk =>
+  async (dispatch, getState) => {
+    try {
+      const title = kind === 'maloi' ? 'Load .maloi' : 'Load config.config'
+      const path = await window.api.pickFile(title, FILE_FILTERS[kind])
+      if (path === null) return
+      const request = reopenRequest(getState(), kind === 'maloi' ? { maloiPath: path } : { configPath: path })
+      if (request === null) {
+        dispatch(toast('info', 'Open a dataset first.'))
+        return
+      }
+      await dispatch(openDataset(request, selectCurrentRow(getState())?.name ?? null))
+    } catch (error: unknown) {
+      dispatch(toast('error', errorMessage(error)))
+    }
+  }
+
+/** After a change to image `name` (now at list position `was`): stay on it, or let the next take its place. */
+function settle(name: string, was: number, advance: boolean): AppThunk {
+  return (dispatch, getState) => {
+    const list = selectFilteredRows(getState())
+    const index = list.findIndex((row) => row.name === name)
+    const target = index >= 0 ? (advance ? index + 1 : index) : was
+    dispatch(positionSet(clampPosition(target, list.length)))
+  }
+}
+
+export const moveCurrent =
+  (to: Split): AppThunk<Promise<void>> =>
+  (dispatch, getState) =>
+    enqueue(async () => {
+      const row = selectCurrentRow(getState())
+      if (row === null || row.record.split === to) return
+      const was = getState().review.position
+      dispatch(busyChanged(1))
+      try {
+        const record = await window.api.moveImage({ name: row.name, to })
+        dispatch(recordUpdated(record))
+        dispatch(settle(row.name, was, true))
+      } catch (error: unknown) {
+        dispatch(toast('error', errorMessage(error)))
+      } finally {
+        dispatch(busyChanged(-1))
+      }
+    })
+
+export const saveLabel =
+  (name: string, gt: GtBox[]): AppThunk<Promise<boolean>> =>
+  (dispatch, getState) =>
+    enqueue(async () => {
+      const was = getState().review.position
+      dispatch(busyChanged(1))
+      try {
+        const record = await window.api.saveLabel({ name, gt })
+        dispatch(recordUpdated(record))
+        dispatch(editClosed())
+        dispatch(settle(name, was, false))
+        return true
+      } catch (error: unknown) {
+        dispatch(toast('error', errorMessage(error)))
+        return false
+      } finally {
+        dispatch(busyChanged(-1))
+      }
+    })
+
+export const undoLast = (): AppThunk<Promise<void>> => (dispatch) =>
+  enqueue(async () => {
+    try {
+      const result = await window.api.undo()
+      if (result.undone === null || result.record === null) {
+        dispatch(toast('info', 'Nothing to undo.'))
+        return
+      }
+      dispatch(recordUpdated(result.record))
+      dispatch(jumpToName(result.record.name))
+      const u = result.undone
+      const what = u.kind === 'move' ? `move ${u.from ?? ''} -> ${u.to ?? ''}` : u.kind
+      dispatch(toast('success', `Undone ${what}: ${u.name}`))
+    } catch (error: unknown) {
+      dispatch(toast('error', errorMessage(error)))
+    }
+  })
+
+/** Resumes the last session: re-open the dataset, filters, panel count and the image. */
+export const restoreSession = (): AppThunk => async (dispatch) => {
+  try {
+    const session = await window.api.loadSession()
+    if (session === null || session.root === null) return
+    dispatch(filtersReplaced(sanitizeFilters(session.filters)))
+    dispatch(panelCountSet(session.panelCount))
+    await dispatch(
+      openDataset(
+        {
+          root: session.root,
+          maloiPath: session.maloiPath,
+          configPath: session.configPath,
+          runId: session.runId
+        },
+        session.currentName
+      )
+    )
+  } catch (error: unknown) {
+    dispatch(toast('error', errorMessage(error)))
+  }
+}
