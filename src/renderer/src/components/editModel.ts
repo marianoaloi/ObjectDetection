@@ -200,22 +200,47 @@ export interface ScrollView {
 const pad = (client: number, content: number): number => Math.max(0, (client - content) / 2)
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
 
-/** The image point (0..1) at the centre of the scroll box. */
-export function viewCenterPoint(view: ScrollView, content: ViewSize): { x: number; y: number } {
+/** A spot inside the scroll box, in px from its top-left corner (e.g. the mouse). */
+export interface ViewSpot {
+  x: number
+  y: number
+}
+
+const centre = (view: Pick<ScrollView, 'clientWidth' | 'clientHeight'>): ViewSpot => ({
+  x: view.clientWidth / 2,
+  y: view.clientHeight / 2
+})
+
+/** The image point (0..1) shown at `at` in the scroll box (default: its centre). */
+export function viewPointAt(view: ScrollView, content: ViewSize, at: ViewSpot = centre(view)): { x: number; y: number } {
   return {
-    x: clamp01((view.scrollLeft + view.clientWidth / 2 - pad(view.clientWidth, content.width)) / Math.max(1, content.width)),
-    y: clamp01((view.scrollTop + view.clientHeight / 2 - pad(view.clientHeight, content.height)) / Math.max(1, content.height))
+    x: clamp01((view.scrollLeft + at.x - pad(view.clientWidth, content.width)) / Math.max(1, content.width)),
+    y: clamp01((view.scrollTop + at.y - pad(view.clientHeight, content.height)) / Math.max(1, content.height))
   }
 }
 
-/** Scroll offsets that bring image point p to the centre of the scroll box (the browser clamps the far end). */
-export function scrollToCenter(
+/** Scroll offsets that show image point p at `at` (default: the centre); the browser clamps the far end. */
+export function scrollToPlace(
   p: { x: number; y: number },
   view: Pick<ScrollView, 'clientWidth' | 'clientHeight'>,
-  content: ViewSize
+  content: ViewSize,
+  at: ViewSpot = centre(view)
 ): { left: number; top: number } {
   return {
-    left: Math.max(0, p.x * content.width + pad(view.clientWidth, content.width) - view.clientWidth / 2),
-    top: Math.max(0, p.y * content.height + pad(view.clientHeight, content.height) - view.clientHeight / 2)
+    left: Math.max(0, p.x * content.width + pad(view.clientWidth, content.width) - at.x),
+    top: Math.max(0, p.y * content.height + pad(view.clientHeight, content.height) - at.y)
   }
+}
+
+/** Zoom factor per wheel pixel: one mouse notch (100 px) is about x1.22, close to a Ctrl + step. */
+export const WHEEL_ZOOM_RATE = 0.002
+
+/**
+ * Ctrl + wheel: wheel up (negative deltaY) zooms in. Exponential, so touchpad pinches (small
+ * deltas) zoom smoothly. deltaMode 1 = lines, 2 = pages; one event moves at most 3 notches.
+ */
+export function wheelZoom(zoom: number, deltaY: number, deltaMode: number, max: number): number {
+  const px = deltaMode === 1 ? deltaY * 33 : deltaMode === 2 ? deltaY * 800 : deltaY
+  const step = Math.min(300, Math.max(-300, px))
+  return clampZoom(zoom * Math.exp(-step * WHEEL_ZOOM_RATE), max)
 }

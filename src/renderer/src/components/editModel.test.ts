@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { gt, pred } from '../testing/fixtures'
 import {
   applyClass, clampZoom, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, dialogKeyAction, initEdit,
-  isDirty, moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToCenter, selectBox, stepZoom,
-  viewCenterPoint
+  isDirty, moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom,
+  viewPointAt, wheelZoom
 } from './editModel'
 
 const VIEW = { width: 1000, height: 800 }
@@ -109,11 +109,34 @@ describe('edit zoom', () => {
   it('converts between the view centre and scroll offsets', () => {
     const box = { clientWidth: 500, clientHeight: 400 }
     const content = { width: 2000, height: 1600 }
-    const to = scrollToCenter({ x: 0.25, y: 0.5 }, box, content)
+    const to = scrollToPlace({ x: 0.25, y: 0.5 }, box, content)
     expect(to).toEqual({ left: 250, top: 600 })
-    expect(viewCenterPoint({ ...box, scrollLeft: to.left, scrollTop: to.top }, content)).toEqual({ x: 0.25, y: 0.5 })
+    expect(viewPointAt({ ...box, scrollLeft: to.left, scrollTop: to.top }, content)).toEqual({ x: 0.25, y: 0.5 })
     // a view smaller than the box is centred: its middle is the box middle
-    expect(viewCenterPoint({ ...box, scrollLeft: 0, scrollTop: 0 }, { width: 300, height: 200 })).toEqual({ x: 0.5, y: 0.5 })
-    expect(scrollToCenter({ x: 0, y: 0 }, box, content)).toEqual({ left: 0, top: 0 })
+    expect(viewPointAt({ ...box, scrollLeft: 0, scrollTop: 0 }, { width: 300, height: 200 })).toEqual({ x: 0.5, y: 0.5 })
+    expect(scrollToPlace({ x: 0, y: 0 }, box, content)).toEqual({ left: 0, top: 0 })
+  })
+  it('keeps the image point under the mouse in place when the zoom changes', () => {
+    const box = { clientWidth: 500, clientHeight: 400 }
+    const mouse = { x: 120, y: 300 }
+    const p = viewPointAt({ ...box, scrollLeft: 100, scrollTop: 50 }, { width: 1000, height: 800 }, mouse)
+    expect(p).toEqual({ x: 0.22, y: 0.4375 })
+    const bigger = { width: 1500, height: 1200 }
+    const to = scrollToPlace(p, box, bigger, mouse)
+    expect(to).toEqual({ left: 210, top: 225 })
+    expect(viewPointAt({ ...box, scrollLeft: to.left, scrollTop: to.top }, bigger, mouse)).toEqual(p)
+    // from the fitted (centred, padded) view: x can follow the mouse, y is held at the top edge
+    const fromFit = viewPointAt({ ...box, scrollLeft: 0, scrollTop: 0 }, { width: 300, height: 200 }, { x: 250, y: 150 })
+    expect(fromFit).toEqual({ x: 0.5, y: 0.25 })
+    expect(scrollToPlace(fromFit, box, { width: 600, height: 480 }, { x: 250, y: 150 })).toEqual({ left: 50, top: 0 })
+  })
+  it('turns Ctrl + wheel into a smooth zoom', () => {
+    expect(wheelZoom(1, -100, 0, 8)).toBeCloseTo(Math.exp(0.2))
+    expect(wheelZoom(2, 100, 0, 8)).toBeCloseTo(2 / Math.exp(0.2))
+    expect(wheelZoom(1, 100, 0, 8)).toBe(1)
+    expect(wheelZoom(1, -3, 1, 8)).toBeCloseTo(Math.exp(0.198))
+    expect(wheelZoom(1, -10000, 0, 8)).toBeCloseTo(Math.exp(0.6))
+    expect(wheelZoom(7.9, -300, 0, 8)).toBe(8)
+    expect(wheelZoom(3, -100, 0, 2.5)).toBe(2.5)
   })
 })

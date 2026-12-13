@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vitest'
@@ -88,6 +88,10 @@ describe('ReviewScreen', () => {
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByRole('slider', { name: 'Zoom' })).toBeInTheDocument()
     expect(screen.getByTestId('zoom-label')).toHaveTextContent('Zoom 100%')
+    // Ctrl + wheel is taken for zoom (no page scroll/zoom); a plain wheel still scrolls
+    const scroll = screen.getByTestId('edit-scroll')
+    expect(fireEvent.wheel(scroll, { deltaY: -100, ctrlKey: true })).toBe(false)
+    expect(fireEvent.wheel(scroll, { deltaY: -100 })).toBe(true)
   })
 
   it('shows main error messages as a toast', async () => {

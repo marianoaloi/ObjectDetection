@@ -12,8 +12,8 @@ import { collidingClassKeys } from '../features/review/keys'
 import BoxStage from './BoxStage'
 import {
   applyClass, clampZoom, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty, maxZoomFor, MIN_ZOOM,
-  moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToCenter, selectBox, stepZoom, viewCenterPoint,
-  type EditState
+  moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom, viewPointAt,
+  wheelZoom, type EditState, type ViewSpot
 } from './editModel'
 import { fitScale, useElementSize, useLoadedImage } from './hooks'
 import { SELECTED_COLOR, type Shape } from './shapes'
@@ -60,8 +60,12 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
 
   // Zoom: the view is the fitted image times `zoom`, inside a scroll box. The fit is measured on the
   // outer box, which never shows scrollbars, so zoom 1 always fits without scrolling.
-  const scroller = useRef<HTMLDivElement>(null)
-  const anchor = useRef<{ x: number; y: number } | null>(null)
+  // State, not a ref: the dialog body mounts one render late (portal), and the wheel listener must attach then.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  /** Image point `p` to show at spot `at` (undefined: the centre) once the new zoom is laid out. */
+  const anchor = useRef<{ p: { x: number; y: number }; at: ViewSpot | undefined } | null>(null)
+  /** Latest zoom asked for, so wheel events that arrive before a re-render build on each other. */
+  const zoomNow = useRef(MIN_ZOOM)
   const [zoomWanted, setZoomWanted] = useState(MIN_ZOOM)
   const source = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 }
   const scale = size === null ? 1 : fitScale(source, size)
@@ -71,23 +75,49 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
   const viewW = Math.max(1, Math.floor(fit.width * zoom))
   const viewH = Math.max(1, Math.floor(fit.height * zoom))
 
-  /** Zooms keeping the selected/pending box (else the point at the view centre) in the middle. */
-  const changeZoom = (next: number): void => {
+  /**
+   * Zooms around a spot of the view: `at` (the mouse) keeps the image point under it in place;
+   * without it the selected/pending box, else the point at the view centre, goes to the middle.
+   */
+  const changeZoom = (next: number, at?: ViewSpot): void => {
     const target = clampZoom(next, maxZoom)
-    if (target === zoom) return
-    const el = scroller.current
-    if (el !== null) anchor.current = focusPoint(state) ?? viewCenterPoint(el, { width: viewW, height: viewH })
+    if (target === zoomNow.current) return
+    const el = scroller
+    if (el !== null) {
+      const content = { width: viewW, height: viewH }
+      const p = at !== undefined ? viewPointAt(el, content, at) : (focusPoint(state) ?? viewPointAt(el, content))
+      anchor.current = { p, at }
+    }
+    zoomNow.current = target
     setZoomWanted(target)
   }
   useLayoutEffect(() => {
-    const el = scroller.current
-    const p = anchor.current
-    if (el === null || p === null) return
+    zoomNow.current = zoom
+  })
+  useLayoutEffect(() => {
+    const el = scroller
+    const a = anchor.current
+    if (el === null || a === null) return
     anchor.current = null
-    const to = scrollToCenter(p, el, { width: viewW, height: viewH })
+    const to = scrollToPlace(a.p, el, { width: viewW, height: viewH }, a.at)
     el.scrollLeft = to.left
     el.scrollTop = to.top
   }, [viewW, viewH])
+
+  // Ctrl + wheel zooms at the mouse. A native listener: React's wheel handler is passive and could
+  // not stop the browser from scrolling (or zooming the whole page) instead.
+  useEffect(() => {
+    const el = scroller
+    if (el === null) return undefined
+    const onWheel = (e: WheelEvent): void => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      const box = el.getBoundingClientRect()
+      changeZoom(wheelZoom(zoomNow.current, e.deltaY, e.deltaMode, maxZoom), { x: e.clientX - box.left, y: e.clientY - box.top })
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  })
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -100,7 +130,7 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
       e.stopPropagation()
       if (action.kind === 'class') dispatch({ t: 'class', classId: action.classId })
       else if (action.kind === 'delete') dispatch({ t: 'delete' })
-      else if (action.kind === 'zoom') changeZoom(stepZoom(zoom, action.dir, maxZoom))
+      else if (action.kind === 'zoom') changeZoom(stepZoom(zoomNow.current, action.dir, maxZoom))
       else onSave(state.boxes)
     }
     window.addEventListener('keydown', onKeyDown, true)
@@ -135,7 +165,7 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
         )}
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0, gap: 1 }}>
           <Box ref={ref} sx={{ flex: 1, minWidth: 0, position: 'relative', bgcolor: '#000' }}>
-            <Box ref={scroller} data-testid="edit-scroll" sx={{ position: 'absolute', inset: 0, overflow: 'auto', display: 'flex' }}>
+            <Box ref={setScroller} data-testid="edit-scroll" sx={{ position: 'absolute', inset: 0, overflow: 'auto', display: 'flex' }}>
               {image !== null && source.width > 0 && (
                 // margin auto centres a small view and still lets a zoomed one scroll from its edge
                 <Box sx={{ m: 'auto', flexShrink: 0 }}>
@@ -156,8 +186,8 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
           </Box>
           <Box sx={{ width: 190, display: 'flex', flexDirection: 'column', gap: 0.5, overflow: 'auto' }}>
             <Typography variant="caption">
-              Click a box to select, drag to draw, then pick a class. Delete removes. Zoom keeps the
-              selected box in the middle; scroll to move around.
+              Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel
+              zooms at the mouse; Ctrl +/− zooms on the selected box. Scroll to move around.
             </Typography>
             {classes.map((c) => (
               <Button key={c.id} variant="outlined" onClick={() => dispatch({ t: 'class', classId: c.id })}
@@ -168,7 +198,7 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
             <Button color="error" onClick={() => dispatch({ t: 'delete' })}
               disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
             <Typography variant="caption" sx={{ mt: 1 }} data-testid="zoom-label">
-              Zoom {Math.round(zoom * 100)}% (Ctrl + / Ctrl −, Ctrl 0 fits)
+              Zoom {Math.round(zoom * 100)}% (Ctrl + wheel, Ctrl + / Ctrl −, Ctrl 0 fits)
             </Typography>
             <Slider
               size="small"
