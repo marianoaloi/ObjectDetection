@@ -1,7 +1,10 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
+import ExpandLess from '@mui/icons-material/ExpandLess'
+import ExpandMore from '@mui/icons-material/ExpandMore'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { statsToggled } from '../features/review/reviewSlice'
 import { chooseClassFile, chooseDataset } from '../features/review/thunks'
 import { RESULT_COLORS } from './shapes'
 
@@ -16,17 +19,28 @@ const LEGEND: ReadonlyArray<[string, string, boolean]> = [
 export default function Header() {
   const dispatch = useAppDispatch()
   const { runs, runId, root } = useAppSelector((s) => s.dataset)
+  const hasClasses = useAppSelector((s) => s.dataset.classSet !== null)
+  const showStats = useAppSelector((s) => s.review.showStats)
   const run = runs.find((r) => r.id === runId)
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
       <Typography variant="h6">Object Detection</Typography>
-      <Button variant="contained" onClick={() => void dispatch(chooseDataset())}>Open Dataset</Button>
-      <Button variant="outlined" disabled={root === null} onClick={() => void dispatch(chooseClassFile('maloi'))}>
+      <Button variant="contained" onClick={(e) => { e.currentTarget.blur(); void dispatch(chooseDataset()) }}>Open Dataset</Button>
+      <Button variant="outlined" disabled={root === null} onClick={(e) => { e.currentTarget.blur(); void dispatch(chooseClassFile('maloi')) }}>
         Load .maloi
       </Button>
-      <Button variant="outlined" disabled={root === null} onClick={() => void dispatch(chooseClassFile('config'))}>
+      <Button variant="outlined" disabled={root === null} onClick={(e) => { e.currentTarget.blur(); void dispatch(chooseClassFile('config')) }}>
         Load Config
       </Button>
+      {hasClasses && (
+        <Button
+          variant="text"
+          startIcon={showStats ? <ExpandLess /> : <ExpandMore />}
+          onClick={(e) => { e.currentTarget.blur(); dispatch(statsToggled()) }}
+        >
+          {showStats ? 'Hide analysis' : 'Show analysis'}
+        </Button>
+      )}
       {run !== undefined && (
         <Typography data-testid="run-info" sx={{ fontFamily: 'monospace' }}>
           {run.weights} · conf ≥ {run.conf} · IoU ≥ {run.iouThr}

@@ -24,9 +24,31 @@ interface DbBox {
 
 const key = (r: string, g: number | null, p: number | null): string => `${r}|${g}|${p}`
 
+// The app works on this dataset: images move to tmp/<split> and labels get edited. The DB was made
+// from the original labels, so read each label where it now lives, or its first journaled `before`.
+const LABEL_DIRS = ['labels', 'tmp/train/labels', 'tmp/R/labels', 'tmp/test/labels'].map((d) => join(ROOT, d))
+const JOURNAL = join(ROOT, 'tmp', 'objdet-journal.jsonl')
+
+function originalLabels(): Map<string, string> {
+  const first = new Map<string, string>()
+  if (!existsSync(JOURNAL)) return first
+  for (const line of readFileSync(JOURNAL, 'utf8').split('\n')) {
+    if (line.trim() === '') continue
+    const e = JSON.parse(line) as { kind?: string; name?: string; before?: string }
+    if (e.kind === 'label' && typeof e.name === 'string' && typeof e.before === 'string' && !first.has(e.name)) {
+      first.set(e.name, e.before)
+    }
+  }
+  return first
+}
+const ORIGINAL = originalLabels()
+
 function readGt(image: string): GtBox[] {
-  const file = join(ROOT, 'labels', image.replace(/\.[^.]+$/, '') + '.txt')
-  return existsSync(file) ? parseYoloLabel(readFileSync(file, 'utf8')).boxes : []
+  const before = ORIGINAL.get(image)
+  if (before !== undefined) return parseYoloLabel(before).boxes
+  const name = image.replace(/\.[^.]+$/, '') + '.txt'
+  const file = LABEL_DIRS.map((d) => join(d, name)).find((f) => existsSync(f))
+  return file === undefined ? [] : parseYoloLabel(readFileSync(file, 'utf8')).boxes
 }
 
 describe.skipIf(!existsSync(DB_PATH))('parity with compare_results.db', () => {

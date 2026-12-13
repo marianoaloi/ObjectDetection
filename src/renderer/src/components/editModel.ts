@@ -121,13 +121,101 @@ export function isDirty(original: readonly GtBox[], boxes: readonly GtBox[]): bo
   })
 }
 
+export type DialogKeyAction =
+  | { kind: 'class'; classId: number }
+  | { kind: 'delete' }
+  | { kind: 'save' }
+  /** 1 = zoom in, -1 = zoom out, 0 = back to fit. */
+  | { kind: 'zoom'; dir: 1 | -1 | 0 }
+
+function ctrlKeyAction(key: string): DialogKeyAction | null {
+  switch (key.toLowerCase()) {
+    case 's': return { kind: 'save' }
+    case '+':
+    case '=': return { kind: 'zoom', dir: 1 }
+    case '-':
+    case '_': return { kind: 'zoom', dir: -1 }
+    case '0': return { kind: 'zoom', dir: 0 }
+    default: return null
+  }
+}
+
 export function dialogKeyAction(
   event: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean },
   classByKey: ReadonlyMap<string, number>
-): { kind: 'class'; classId: number } | { kind: 'delete' } | { kind: 'save' } | null {
-  if (event.ctrlKey || event.metaKey) return event.key.toLowerCase() === 's' ? { kind: 'save' } : null
+): DialogKeyAction | null {
+  if (event.ctrlKey || event.metaKey) return ctrlKeyAction(event.key)
   if (event.altKey) return null
   if (event.key === 'Delete') return { kind: 'delete' }
   const classId = classByKey.get(event.key.toUpperCase())
   return classId === undefined ? null : { kind: 'class', classId }
+}
+
+// ---- Zoom (1 = image fitted to the view) ----
+
+export const MIN_ZOOM = 1
+export const MAX_ZOOM = 8
+/** Ctrl +/- steps through these levels. */
+export const ZOOM_LEVELS: readonly number[] = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8]
+/** Device pixels one zoomed canvas layer may use; caps the zoom of large views. */
+export const MAX_CANVAS_PIXELS = 16_000_000
+
+/** Highest zoom for a fitted view of this size, so the canvas stays within MAX_CANVAS_PIXELS. */
+export function maxZoomFor(fit: ViewSize, pixelRatio = 1): number {
+  const area = fit.width * fit.height * pixelRatio * pixelRatio
+  if (!(area > 0)) return MIN_ZOOM
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.sqrt(MAX_CANVAS_PIXELS / area)))
+}
+
+export function clampZoom(zoom: number, max: number): number {
+  if (!Number.isFinite(zoom)) return MIN_ZOOM
+  return Math.min(Math.max(MIN_ZOOM, max), Math.max(MIN_ZOOM, zoom))
+}
+
+/** The next zoom level up (dir 1) or down (dir -1), or fit (dir 0). */
+export function stepZoom(zoom: number, dir: 1 | -1 | 0, max: number): number {
+  if (dir === 0) return MIN_ZOOM
+  const next =
+    dir > 0
+      ? ZOOM_LEVELS.find((l) => l > zoom + 1e-6) ?? MAX_ZOOM
+      : [...ZOOM_LEVELS].reverse().find((l) => l < zoom - 1e-6) ?? MIN_ZOOM
+  return clampZoom(next, max)
+}
+
+/** Where zooming should stay put: the pending or selected box, else null (use the view centre). */
+export function focusPoint(state: EditState): { x: number; y: number } | null {
+  if (state.pending !== null) return { x: state.pending.x, y: state.pending.y }
+  const box = state.boxes.find((b) => b.id === state.selectedId)
+  return box === undefined ? null : { x: box.x, y: box.y }
+}
+
+export interface ScrollView {
+  scrollLeft: number
+  scrollTop: number
+  clientWidth: number
+  clientHeight: number
+}
+
+/** A view smaller than its scroll box is centred in it; this is the gap on each side. */
+const pad = (client: number, content: number): number => Math.max(0, (client - content) / 2)
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
+
+/** The image point (0..1) at the centre of the scroll box. */
+export function viewCenterPoint(view: ScrollView, content: ViewSize): { x: number; y: number } {
+  return {
+    x: clamp01((view.scrollLeft + view.clientWidth / 2 - pad(view.clientWidth, content.width)) / Math.max(1, content.width)),
+    y: clamp01((view.scrollTop + view.clientHeight / 2 - pad(view.clientHeight, content.height)) / Math.max(1, content.height))
+  }
+}
+
+/** Scroll offsets that bring image point p to the centre of the scroll box (the browser clamps the far end). */
+export function scrollToCenter(
+  p: { x: number; y: number },
+  view: Pick<ScrollView, 'clientWidth' | 'clientHeight'>,
+  content: ViewSize
+): { left: number; top: number } {
+  return {
+    left: Math.max(0, p.x * content.width + pad(view.clientWidth, content.width) - view.clientWidth / 2),
+    top: Math.max(0, p.y * content.height + pad(view.clientHeight, content.height) - view.clientHeight / 2)
+  }
 }

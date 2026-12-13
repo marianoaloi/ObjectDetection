@@ -57,6 +57,39 @@ describe('ReviewScreen', () => {
     await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
   })
 
+  it('Hide analysis removes the stats panel and Show analysis brings it back', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    expect(screen.getByTestId('stats-panel')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Hide analysis/ }))
+    expect(screen.queryByTestId('stats-panel')).not.toBeInTheDocument()
+    expect(screen.getByTestId('filter-count')).toHaveTextContent('3 of 4 images')
+    // the clicked button must not keep focus: Space is "next image", not "press the button again"
+    await userEvent.keyboard(' ')
+    expect(await screen.findByText(/b\.jpg\s+\[pending\]\s+2\/3/)).toBeInTheDocument()
+    expect(screen.queryByTestId('stats-panel')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Show analysis/ }))
+    expect(screen.getByTestId('stats-panel')).toBeInTheDocument()
+  })
+
+  it('triage keys work right after picking a filter option', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Sort' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Name' }))
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument())
+    await userEvent.keyboard('h')
+    expect(screen.getByRole('checkbox', { name: 'Hide tags (H)' })).toBeChecked()
+  })
+
+  it('the edit dialog shows the zoom slider', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('slider', { name: 'Zoom' })).toBeInTheDocument()
+    expect(screen.getByTestId('zoom-label')).toHaveTextContent('Zoom 100%')
+  })
+
   it('shows main error messages as a toast', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)

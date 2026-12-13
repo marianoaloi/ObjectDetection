@@ -1,17 +1,19 @@
 /** Fullscreen label editor: re-class, draw, delete GT boxes; predictions are shown read-only. */
-import { useEffect, useMemo, useReducer } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
+import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
 import type { ClassInfo, ImageRecord } from '@shared/domain'
 import { toImageUrl } from '@shared/imageUrl'
 import { collidingClassKeys } from '../features/review/keys'
 import BoxStage from './BoxStage'
 import {
-  applyClass, deleteSelected, dialogKeyAction, initEdit, isDirty, moveDraw, pressDraw,
-  releaseDraw, replaceWithPredictions, selectBox, type EditState
+  applyClass, clampZoom, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty, maxZoomFor, MIN_ZOOM,
+  moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToCenter, selectBox, stepZoom, viewCenterPoint,
+  type EditState
 } from './editModel'
 import { fitScale, useElementSize, useLoadedImage } from './hooks'
 import { SELECTED_COLOR, type Shape } from './shapes'
@@ -56,26 +58,54 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
   const dirty = isDirty(record.gt, state.boxes)
   const save = (): void => onSave(state.boxes)
 
+  // Zoom: the view is the fitted image times `zoom`, inside a scroll box. The fit is measured on the
+  // outer box, which never shows scrollbars, so zoom 1 always fits without scrolling.
+  const scroller = useRef<HTMLDivElement>(null)
+  const anchor = useRef<{ x: number; y: number } | null>(null)
+  const [zoomWanted, setZoomWanted] = useState(MIN_ZOOM)
+  const source = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 }
+  const scale = size === null ? 1 : fitScale(source, size)
+  const fit = { width: Math.floor(source.width * scale), height: Math.floor(source.height * scale) }
+  const maxZoom = maxZoomFor(fit, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
+  const zoom = clampZoom(zoomWanted, maxZoom)
+  const viewW = Math.max(1, Math.floor(fit.width * zoom))
+  const viewH = Math.max(1, Math.floor(fit.height * zoom))
+
+  /** Zooms keeping the selected/pending box (else the point at the view centre) in the middle. */
+  const changeZoom = (next: number): void => {
+    const target = clampZoom(next, maxZoom)
+    if (target === zoom) return
+    const el = scroller.current
+    if (el !== null) anchor.current = focusPoint(state) ?? viewCenterPoint(el, { width: viewW, height: viewH })
+    setZoomWanted(target)
+  }
+  useLayoutEffect(() => {
+    const el = scroller.current
+    const p = anchor.current
+    if (el === null || p === null) return
+    anchor.current = null
+    const to = scrollToCenter(p, el, { width: viewW, height: viewH })
+    el.scrollLeft = to.left
+    el.scrollTop = to.top
+  }, [viewW, viewH])
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null
-      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return
+      const target = e.target as HTMLInputElement | null
+      // Text fields keep their keys; the zoom slider's range input does not.
+      if (target?.tagName === 'TEXTAREA' || (target?.tagName === 'INPUT' && target.type !== 'range')) return
       const action = dialogKeyAction(e, classByKey)
       if (action === null) return
       e.preventDefault()
       e.stopPropagation()
       if (action.kind === 'class') dispatch({ t: 'class', classId: action.classId })
       else if (action.kind === 'delete') dispatch({ t: 'delete' })
+      else if (action.kind === 'zoom') changeZoom(stepZoom(zoom, action.dir, maxZoom))
       else onSave(state.boxes)
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [classByKey, onSave, state.boxes])
-
-  const source = { width: image?.naturalWidth ?? 0, height: image?.naturalHeight ?? 0 }
-  const scale = size === null ? 1 : fitScale(source, size)
-  const viewW = Math.max(1, Math.round(source.width * scale))
-  const viewH = Math.max(1, Math.round(source.height * scale))
+  })
   const shapes: Shape[] = [
     ...record.preds.map<Shape>((p) => ({
       id: `pred:${p.id}`, box: p, color: '#e040fb', dashed: true, strokeWidth: 1.5,
@@ -104,24 +134,30 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
           </Alert>
         )}
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0, gap: 1 }}>
-          <Box ref={ref} sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: '#000' }}>
-            {image !== null && source.width > 0 && (
-              <BoxStage
-                image={image}
-                width={viewW}
-                height={viewH}
-                shapes={shapes}
-                pending={state.draft}
-                selectedId={state.selectedId === null ? null : `gt:${state.selectedId}`}
-                onPress={(p) => dispatch({ t: 'press', ...p })}
-                onMove={(p) => dispatch({ t: 'move', ...p })}
-                onRelease={() => dispatch({ t: 'release', view: { width: viewW, height: viewH } })}
-              />
-            )}
+          <Box ref={ref} sx={{ flex: 1, minWidth: 0, position: 'relative', bgcolor: '#000' }}>
+            <Box ref={scroller} data-testid="edit-scroll" sx={{ position: 'absolute', inset: 0, overflow: 'auto', display: 'flex' }}>
+              {image !== null && source.width > 0 && (
+                // margin auto centres a small view and still lets a zoomed one scroll from its edge
+                <Box sx={{ m: 'auto', flexShrink: 0 }}>
+                  <BoxStage
+                    image={image}
+                    width={viewW}
+                    height={viewH}
+                    shapes={shapes}
+                    pending={state.draft}
+                    selectedId={state.selectedId === null ? null : `gt:${state.selectedId}`}
+                    onPress={(p) => dispatch({ t: 'press', ...p })}
+                    onMove={(p) => dispatch({ t: 'move', ...p })}
+                    onRelease={() => dispatch({ t: 'release', view: { width: viewW, height: viewH } })}
+                  />
+                </Box>
+              )}
+            </Box>
           </Box>
           <Box sx={{ width: 190, display: 'flex', flexDirection: 'column', gap: 0.5, overflow: 'auto' }}>
             <Typography variant="caption">
-              Click a box to select, drag to draw, then pick a class. Delete removes.
+              Click a box to select, drag to draw, then pick a class. Delete removes. Zoom keeps the
+              selected box in the middle; scroll to move around.
             </Typography>
             {classes.map((c) => (
               <Button key={c.id} variant="outlined" onClick={() => dispatch({ t: 'class', classId: c.id })}
@@ -131,6 +167,22 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
             ))}
             <Button color="error" onClick={() => dispatch({ t: 'delete' })}
               disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
+            <Typography variant="caption" sx={{ mt: 1 }} data-testid="zoom-label">
+              Zoom {Math.round(zoom * 100)}% (Ctrl + / Ctrl −, Ctrl 0 fits)
+            </Typography>
+            <Slider
+              size="small"
+              aria-label="Zoom"
+              min={MIN_ZOOM}
+              max={maxZoom}
+              step={0.05}
+              value={zoom}
+              disabled={maxZoom <= MIN_ZOOM}
+              valueLabelDisplay="auto"
+              valueLabelFormat={(v) => `${String(Math.round(v * 100))}%`}
+              onChange={(_e, v) => changeZoom(Array.isArray(v) ? (v[0] ?? MIN_ZOOM) : v)}
+              sx={{ mx: 1, width: 'auto' }}
+            />
           </Box>
         </Box>
       </Box>

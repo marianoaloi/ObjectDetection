@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { gt, pred } from '../testing/fixtures'
 import {
-  applyClass, deleteSelected, isClick, pickBox, dialogKeyAction, initEdit, isDirty, moveDraw, pressDraw,
-  releaseDraw, replaceWithPredictions, selectBox
+  applyClass, clampZoom, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, dialogKeyAction, initEdit,
+  isDirty, moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToCenter, selectBox, stepZoom,
+  viewCenterPoint
 } from './editModel'
 
 const VIEW = { width: 1000, height: 800 }
@@ -67,5 +68,52 @@ describe('edit model', () => {
     expect(dialogKeyAction({ key: 'Delete', ...e }, map)).toEqual({ kind: 'delete' })
     expect(dialogKeyAction({ key: 's', ...e, ctrlKey: true }, map)).toEqual({ kind: 'save' })
     expect(dialogKeyAction({ key: 'x', ...e }, map)).toBeNull()
+  })
+})
+
+describe('edit zoom', () => {
+  it('maps Ctrl +, =, -, _ and 0 to zoom actions', () => {
+    const e = { ctrlKey: true, metaKey: false, altKey: false }
+    const map = new Map<string, number>()
+    expect(dialogKeyAction({ key: '+', ...e }, map)).toEqual({ kind: 'zoom', dir: 1 })
+    expect(dialogKeyAction({ key: '=', ...e }, map)).toEqual({ kind: 'zoom', dir: 1 })
+    expect(dialogKeyAction({ key: '-', ...e }, map)).toEqual({ kind: 'zoom', dir: -1 })
+    expect(dialogKeyAction({ key: '_', ...e }, map)).toEqual({ kind: 'zoom', dir: -1 })
+    expect(dialogKeyAction({ key: '0', ...e }, map)).toEqual({ kind: 'zoom', dir: 0 })
+    expect(dialogKeyAction({ key: '+', ...e, ctrlKey: false }, map)).toBeNull()
+  })
+  it('steps through the levels and stays within 1..max', () => {
+    expect(stepZoom(1, 1, 8)).toBe(1.25)
+    expect(stepZoom(1.3, 1, 8)).toBe(1.5)
+    expect(stepZoom(1.3, -1, 8)).toBe(1.25)
+    expect(stepZoom(1, -1, 8)).toBe(1)
+    expect(stepZoom(4, 1, 4.5)).toBe(4.5)
+    expect(stepZoom(8, 1, 8)).toBe(MAX_ZOOM)
+    expect(stepZoom(3, 0, 8)).toBe(1)
+    expect(clampZoom(Number.NaN, 8)).toBe(1)
+    expect(clampZoom(0.2, 8)).toBe(1)
+  })
+  it('caps the zoom by canvas size and never goes below 1', () => {
+    expect(maxZoomFor({ width: 1000, height: 800 })).toBeCloseTo(Math.sqrt(16_000_000 / 800_000))
+    expect(maxZoomFor({ width: 200, height: 100 })).toBe(MAX_ZOOM)
+    expect(maxZoomFor({ width: 1000, height: 800 }, 2)).toBeLessThan(maxZoomFor({ width: 1000, height: 800 }))
+    expect(maxZoomFor({ width: 0, height: 0 })).toBe(1)
+    expect(maxZoomFor({ width: 9000, height: 9000 })).toBe(1)
+  })
+  it('keeps the pending, else the selected box as zoom focus', () => {
+    const s = selectBox(initEdit([gt('g0', 0, 0.3)]), 'g0')
+    expect(focusPoint(s)).toEqual({ x: 0.3, y: 0.5 })
+    expect(focusPoint(initEdit([]))).toBeNull()
+    expect(focusPoint({ ...s, pending: { x: 0.7, y: 0.2, w: 0.1, h: 0.1 } })).toEqual({ x: 0.7, y: 0.2 })
+  })
+  it('converts between the view centre and scroll offsets', () => {
+    const box = { clientWidth: 500, clientHeight: 400 }
+    const content = { width: 2000, height: 1600 }
+    const to = scrollToCenter({ x: 0.25, y: 0.5 }, box, content)
+    expect(to).toEqual({ left: 250, top: 600 })
+    expect(viewCenterPoint({ ...box, scrollLeft: to.left, scrollTop: to.top }, content)).toEqual({ x: 0.25, y: 0.5 })
+    // a view smaller than the box is centred: its middle is the box middle
+    expect(viewCenterPoint({ ...box, scrollLeft: 0, scrollTop: 0 }, { width: 300, height: 200 })).toEqual({ x: 0.5, y: 0.5 })
+    expect(scrollToCenter({ x: 0, y: 0 }, box, content)).toEqual({ left: 0, top: 0 })
   })
 })

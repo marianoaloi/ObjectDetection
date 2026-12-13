@@ -9,6 +9,7 @@ import { editOpened, hideTagsToggled, showGtSet, showPredSet } from '../features
 import { selectCurrentRow, selectFilteredRows, selectPosition } from '../features/review/selectors'
 import { goNext, goPrev, moveCurrent, undoLast } from '../features/review/thunks'
 
+// A clicked button/checkbox drops focus: a focused one would take Space/Enter away from the triage keys.
 export default function Footer() {
   const dispatch = useAppDispatch()
   const { showGt, showPred, hideTags, busy } = useAppSelector((s) => s.review)
@@ -17,7 +18,8 @@ export default function Footer() {
   const position = useAppSelector(selectPosition)
   const has = row !== null
   const btn = (label: string, hint: string, run: () => void, disabled = !has) => (
-    <Button key={label} variant="outlined" tabIndex={-1} disabled={disabled} onClick={run}>
+    <Button key={label} variant="outlined" tabIndex={-1} disabled={disabled}
+      onClick={(e) => { e.currentTarget.blur(); run() }}>
       {label}&nbsp;<Typography component="span" variant="caption" color="text.secondary">{hint}</Typography>
     </Button>
   )
@@ -31,9 +33,9 @@ export default function Footer() {
         {btn('Back', '↑', () => dispatch(goPrev()))}
         {btn('Undo', 'Ctrl+Z', () => void dispatch(undoLast()), false)}
         {btn('Edit', 'Enter', () => dispatch(editOpened()))}
-        <FormControlLabel label="GT" control={<Checkbox checked={showGt} onChange={(e) => dispatch(showGtSet(e.target.checked))} />} />
-        <FormControlLabel label="Pred" control={<Checkbox checked={showPred} onChange={(e) => dispatch(showPredSet(e.target.checked))} />} />
-        <FormControlLabel label="Hide tags (H)" control={<Checkbox checked={hideTags} onChange={() => dispatch(hideTagsToggled())} />} />
+        <FormControlLabel label="GT" control={<Checkbox checked={showGt} onChange={(e) => { e.target.blur(); dispatch(showGtSet(e.target.checked)) }} />} />
+        <FormControlLabel label="Pred" control={<Checkbox checked={showPred} onChange={(e) => { e.target.blur(); dispatch(showPredSet(e.target.checked)) }} />} />
+        <FormControlLabel label="Hide tags (H)" control={<Checkbox checked={hideTags} onChange={(e) => { e.target.blur(); dispatch(hideTagsToggled()) }} />} />
         {busy > 0 && <Typography variant="caption">saving…</Typography>}
       </Box>
       <Typography data-testid="description" sx={{ fontFamily: 'monospace' }}>

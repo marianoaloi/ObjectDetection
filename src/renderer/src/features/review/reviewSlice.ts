@@ -11,6 +11,8 @@ export interface ReviewState {
   showGt: boolean
   showPred: boolean
   editOpen: boolean
+  /** The per-class analysis above the filters; hidden to give the images more room. */
+  showStats: boolean
   /** Pending moves/saves in flight, to show progress. */
   busy: number
 }
@@ -24,6 +26,7 @@ export const initialReviewState: ReviewState = {
   showGt: true,
   showPred: true,
   editOpen: false,
+  showStats: true,
   busy: 0
 }
 
@@ -67,6 +70,9 @@ const slice = createSlice({
     editClosed(state) {
       state.editOpen = false
     },
+    statsToggled(state) {
+      state.showStats = !state.showStats
+    },
     busyChanged(state, action: PayloadAction<1 | -1>) {
       state.busy = Math.max(0, state.busy + action.payload)
     }
@@ -84,6 +90,7 @@ export const {
   showPredSet,
   editOpened,
   editClosed,
+  statsToggled,
   busyChanged
 } = slice.actions
 export default slice.reducer

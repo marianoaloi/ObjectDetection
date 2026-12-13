@@ -56,7 +56,7 @@ export default function ReviewScreen() {
       {status === 'idle' && <Typography sx={{ p: 2 }}>Open a dataset folder (the one with compare_results.db).</Typography>}
       {classSet !== null && (
         <>
-          <StatsPanel />
+          {review.showStats && <StatsPanel />}
           <FilterBar />
           <Box sx={{ display: 'flex', gap: 1, flex: 1, minHeight: 0 }}>
             {rows.length === 0 && <Typography sx={{ p: 2 }}>No images match the filters.</Typography>}
