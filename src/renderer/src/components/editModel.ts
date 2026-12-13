@@ -127,10 +127,17 @@ export type DialogKeyAction =
   | { kind: 'save' }
   /** 1 = zoom in, -1 = zoom out, 0 = back to fit. */
   | { kind: 'zoom'; dir: 1 | -1 | 0 }
+  /** Save the label (if changed), close, and move the image. */
+  | { kind: 'saveMove'; to: 'train' | 'test' | 'validation' }
+
+/** In the dialog A saves + sends to train; it wins over a class that also uses A. */
+export const SAVE_TRAIN_KEY = 'A'
 
 function ctrlKeyAction(key: string): DialogKeyAction | null {
   switch (key.toLowerCase()) {
     case 's': return { kind: 'save' }
+    case 'd': return { kind: 'saveMove', to: 'test' }
+    case 'v': return { kind: 'saveMove', to: 'validation' }
     case '+':
     case '=': return { kind: 'zoom', dir: 1 }
     case '-':
@@ -147,6 +154,7 @@ export function dialogKeyAction(
   if (event.ctrlKey || event.metaKey) return ctrlKeyAction(event.key)
   if (event.altKey) return null
   if (event.key === 'Delete') return { kind: 'delete' }
+  if (event.key.toUpperCase() === SAVE_TRAIN_KEY) return { kind: 'saveMove', to: 'train' }
   const classId = classByKey.get(event.key.toUpperCase())
   return classId === undefined ? null : { kind: 'class', classId }
 }
@@ -230,6 +238,14 @@ export function scrollToPlace(
     left: Math.max(0, p.x * content.width + pad(view.clientWidth, content.width) - at.x),
     top: Math.max(0, p.y * content.height + pad(view.clientHeight, content.height) - at.y)
   }
+}
+
+/** Shift + drag: scroll offsets that make the image follow the mouse (the browser clamps them). */
+export function panScroll(
+  start: { x: number; y: number; left: number; top: number },
+  now: { x: number; y: number }
+): { left: number; top: number } {
+  return { left: Math.max(0, start.left - (now.x - start.x)), top: Math.max(0, start.top - (now.y - start.y)) }
 }
 
 /** Zoom factor per wheel pixel: one mouse notch (100 px) is about x1.22, close to a Ctrl + step. */

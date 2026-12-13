@@ -94,6 +94,31 @@ describe('ReviewScreen', () => {
     expect(fireEvent.wheel(scroll, { deltaY: -100 })).toBe(true)
   })
 
+  it('in the edit dialog A sends the image to train once (no save when unchanged), even if held', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    api().moveImage.mockResolvedValue(record('a.jpg', 'train', [], [], 1))
+    await userEvent.keyboard('{Enter}')
+    await screen.findByText(/Edit label: a\.jpg/)
+    await userEvent.keyboard('{a>3/}')
+    await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
+    expect(api().saveLabel).not.toHaveBeenCalled()
+    expect(api().moveImage).toHaveBeenCalledTimes(1)
+    expect(api().moveImage).toHaveBeenCalledWith({ name: 'a.jpg', to: 'train' })
+    expect(await screen.findByText(/b\.jpg\s+\[pending\]\s+1\/2/)).toBeInTheDocument()
+  })
+
+  it('in the edit dialog Ctrl+D sends the image to test', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    api().moveImage.mockResolvedValue(record('a.jpg', 'test', [], [], 1))
+    await userEvent.keyboard('{Enter}')
+    await screen.findByText(/Edit label: a\.jpg/)
+    await userEvent.keyboard('{Control>}d{/Control}')
+    await waitFor(() => expect(api().moveImage).toHaveBeenCalledWith({ name: 'a.jpg', to: 'test' }))
+    expect(api().moveImage).toHaveBeenCalledTimes(1)
+  })
+
   it('shows main error messages as a toast', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)

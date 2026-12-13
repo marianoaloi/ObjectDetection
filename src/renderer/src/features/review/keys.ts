@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 
 export type TriageAction =
-  | { kind: 'move'; to: 'train' | 'R' | 'test' }
+  | { kind: 'move'; to: 'train' | 'R' | 'test' | 'validation' }
   | { kind: 'next' }
   | { kind: 'prev' }
   | { kind: 'undo' }
@@ -19,7 +19,7 @@ export interface KeyLike {
 
 /** Every key the triage screen owns, upper-cased, for class-key collision checks. */
 export const TRIAGE_KEYS: readonly string[] = [
-  'A', 'F', 'D', 'H', 'E', 'ARROWLEFT', 'ARROWRIGHT', 'ARROWDOWN', 'ARROWUP',
+  'A', 'F', 'D', 'V', 'H', 'E', 'ARROWLEFT', 'ARROWRIGHT', 'ARROWDOWN', 'ARROWUP',
   ' ', 'BACKSPACE', 'ENTER', '1', '2', '3', '4'
 ]
 
@@ -36,6 +36,8 @@ export function actionForKey(event: KeyLike): TriageAction | null {
       return { kind: 'move', to: 'R' }
     case 'd':
       return { kind: 'move', to: 'test' }
+    case 'v':
+      return { kind: 'move', to: 'validation' }
     case ' ':
     case 'ArrowDown':
       return { kind: 'next' }

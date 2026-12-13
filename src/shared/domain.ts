@@ -9,16 +9,17 @@
 import type { ClassExpr } from './core/classExpr'
 
 /** Where an image lives now. 'pending' = still in <root>/images (not yet triaged). */
-export type Split = 'pending' | 'train' | 'R' | 'test'
+export type Split = 'pending' | 'train' | 'R' | 'test' | 'validation'
 
-export const SPLITS: readonly Split[] = ['pending', 'train', 'R', 'test']
+export const SPLITS: readonly Split[] = ['pending', 'train', 'R', 'test', 'validation']
 
 /** Folder of each split, relative to the dataset root. Each holds images/ and labels/. */
 export const SPLIT_DIRS: Readonly<Record<Split, string>> = {
   pending: '.',
   train: 'tmp/train',
   R: 'tmp/R',
-  test: 'tmp/test'
+  test: 'tmp/test',
+  validation: 'tmp/validation'
 }
 
 /** Human labels for the UI. */
@@ -26,7 +27,8 @@ export const SPLIT_LABELS: Readonly<Record<Split, string>> = {
   pending: 'Pending',
   train: 'Train (OK)',
   R: 'R (reinforce)',
-  test: 'Test'
+  test: 'Test',
+  validation: 'Validation'
 }
 
 /** Image extensions the dataset scan accepts (same set as compare_labels.py). */

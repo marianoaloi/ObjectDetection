@@ -29,6 +29,7 @@ export default function Footer() {
         {btn('OK → train', 'A/←', () => void dispatch(moveCurrent('train')))}
         {btn('R', 'F/→', () => void dispatch(moveCurrent('R')))}
         {btn('Test', 'D', () => void dispatch(moveCurrent('test')))}
+        {btn('Validation', 'V', () => void dispatch(moveCurrent('validation')))}
         {btn('Skip', 'Space/↓', () => dispatch(goNext()))}
         {btn('Back', '↑', () => dispatch(goPrev()))}
         {btn('Undo', 'Ctrl+Z', () => void dispatch(undoLast()), false)}

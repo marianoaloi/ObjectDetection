@@ -8,7 +8,7 @@ import {
   activePanelSet, editClosed, editOpened, hideTagsToggled, panelCountSet
 } from '../features/review/reviewSlice'
 import { selectActiveRow, selectPosition, selectVisibleRows } from '../features/review/selectors'
-import { goNext, goPrev, moveCurrent, saveLabel, undoLast } from '../features/review/thunks'
+import { goNext, goPrev, moveCurrent, saveAndMove, saveLabel, undoLast } from '../features/review/thunks'
 import EditDialog from './EditDialog'
 import FilterBar from './FilterBar'
 import Footer from './Footer'
@@ -82,7 +82,8 @@ export default function ReviewScreen() {
           record={editRow.record}
           classes={classSet.classes}
           onCancel={() => dispatch(editClosed())}
-          onSave={(boxes) => void dispatch(saveLabel(editRow.name, boxes))}
+          onSave={(boxes) => dispatch(saveLabel(editRow.name, boxes))}
+          onSaveAndMove={(boxes, to) => dispatch(saveAndMove(editRow.name, boxes, to))}
         />
       )}
       <span hidden data-testid="position">{position}</span>

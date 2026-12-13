@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import type { JournalEntry } from '../../shared/domain'
+import { SPLITS, type JournalEntry, type Split } from '../../shared/domain'
 import { isErrno } from './fsutil'
 
 export const JOURNAL_RELATIVE = 'tmp/objdet-journal.jsonl'
@@ -17,8 +17,8 @@ const entrySchema = z.object({
   at: z.string(),
   kind: z.enum(['move', 'label', 'undo']),
   name: z.string(),
-  from: z.enum(['pending', 'train', 'R', 'test']).optional(),
-  to: z.enum(['pending', 'train', 'R', 'test']).optional(),
+  from: z.enum(SPLITS as [Split, ...Split[]]).optional(),
+  to: z.enum(SPLITS as [Split, ...Split[]]).optional(),
   files: z.array(filePair).optional(),
   labelPath: z.string().optional(),
   before: z.string().nullable().optional(),

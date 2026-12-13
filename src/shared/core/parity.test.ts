@@ -26,7 +26,7 @@ const key = (r: string, g: number | null, p: number | null): string => `${r}|${g
 
 // The app works on this dataset: images move to tmp/<split> and labels get edited. The DB was made
 // from the original labels, so read each label where it now lives, or its first journaled `before`.
-const LABEL_DIRS = ['labels', 'tmp/train/labels', 'tmp/R/labels', 'tmp/test/labels'].map((d) => join(ROOT, d))
+const LABEL_DIRS = ['labels', 'tmp/train/labels', 'tmp/R/labels', 'tmp/test/labels', 'tmp/validation/labels'].map((d) => join(ROOT, d))
 const JOURNAL = join(ROOT, 'tmp', 'objdet-journal.jsonl')
 
 function originalLabels(): Map<string, string> {

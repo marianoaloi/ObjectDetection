@@ -122,24 +122,42 @@ function settle(name: string, was: number, advance: boolean): AppThunk {
   }
 }
 
+/**
+ * Moves image `name` (run inside the queue). When it is the current image the next one takes its
+ * place; any other image (e.g. a second panel's, from the edit dialog) leaves the view where it is.
+ */
+async function moveOne(dispatch: AppDispatch, getState: () => RootState, name: string, to: Split): Promise<void> {
+  const state = getState()
+  const record = state.dataset.records[name]
+  if (record === undefined || record.split === to) return
+  const was = state.review.position
+  const isCurrent = selectCurrentRow(state)?.name === name
+  dispatch(busyChanged(1))
+  try {
+    const moved = await window.api.moveImage({ name, to })
+    dispatch(recordUpdated(moved))
+    if (isCurrent) dispatch(settle(name, was, true))
+    else dispatch(positionSet(clampPosition(was, selectFilteredRows(getState()).length)))
+  } catch (error: unknown) {
+    dispatch(toast('error', errorMessage(error)))
+  } finally {
+    dispatch(busyChanged(-1))
+  }
+}
+
 export const moveCurrent =
   (to: Split): AppThunk<Promise<void>> =>
   (dispatch, getState) =>
     enqueue(async () => {
       const row = selectCurrentRow(getState())
-      if (row === null || row.record.split === to) return
-      const was = getState().review.position
-      dispatch(busyChanged(1))
-      try {
-        const record = await window.api.moveImage({ name: row.name, to })
-        dispatch(recordUpdated(record))
-        dispatch(settle(row.name, was, true))
-      } catch (error: unknown) {
-        dispatch(toast('error', errorMessage(error)))
-      } finally {
-        dispatch(busyChanged(-1))
-      }
+      if (row !== null) await moveOne(dispatch, getState, row.name, to)
     })
+
+/** Moves the image called `name`, whichever panel shows it. */
+export const moveNamed =
+  (name: string, to: Split): AppThunk<Promise<void>> =>
+  (dispatch, getState) =>
+    enqueue(() => moveOne(dispatch, getState, name, to))
 
 export const saveLabel =
   (name: string, gt: GtBox[]): AppThunk<Promise<boolean>> =>
@@ -160,6 +178,22 @@ export const saveLabel =
         dispatch(busyChanged(-1))
       }
     })
+
+/**
+ * Edit dialog A / Ctrl+D: save the label (`gt`, or null when unchanged), close the dialog, then move
+ * the image. Nothing moves when the save fails: the dialog stays open with the error toast.
+ */
+export const saveAndMove =
+  (name: string, gt: GtBox[] | null, to: Split): AppThunk<Promise<void>> =>
+  async (dispatch) => {
+    if (gt !== null) {
+      const saved = await dispatch(saveLabel(name, gt))
+      if (!saved) return
+    } else {
+      dispatch(editClosed())
+    }
+    await dispatch(moveNamed(name, to))
+  }
 
 export const undoLast = (): AppThunk<Promise<void>> => (dispatch) =>
   enqueue(async () => {

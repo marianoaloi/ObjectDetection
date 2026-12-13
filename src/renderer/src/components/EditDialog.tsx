@@ -13,7 +13,7 @@ import BoxStage from './BoxStage'
 import {
   applyClass, clampZoom, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty, maxZoomFor, MIN_ZOOM,
   moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom, viewPointAt,
-  wheelZoom, type EditState, type ViewSpot
+  panScroll, SAVE_TRAIN_KEY, wheelZoom, type EditState, type ViewSpot
 } from './editModel'
 import { fitScale, useElementSize, useLoadedImage } from './hooks'
 import { SELECTED_COLOR, type Shape } from './shapes'
@@ -41,11 +41,14 @@ function reducer(state: EditState, a: Action): EditState {
 export interface EditDialogProps {
   record: ImageRecord
   classes: readonly ClassInfo[]
-  onSave: (boxes: EditState['boxes']) => void
+  /** May return a promise; the dialog takes no other save until it settles. */
+  onSave: (boxes: EditState['boxes']) => unknown
+  /** Save (`boxes`, or null when unchanged) and move the image: A = train, Ctrl+D = test. */
+  onSaveAndMove: (boxes: EditState['boxes'] | null, to: 'train' | 'test' | 'validation') => unknown
   onCancel: () => void
 }
 
-export default function EditDialog({ record, classes, onSave, onCancel }: EditDialogProps) {
+export default function EditDialog({ record, classes, onSave, onSaveAndMove, onCancel }: EditDialogProps) {
   const [state, dispatch] = useReducer(reducer, record.gt, initEdit)
   const { ref, size } = useElementSize<HTMLDivElement>()
   const { image } = useLoadedImage(record.imagePath === null ? null : toImageUrl(record.imagePath, record.version))
@@ -54,9 +57,22 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
     () => new Map(classes.flatMap((c) => (c.key === undefined ? [] : [[c.key.toUpperCase(), c.id] as const]))),
     [classes]
   )
-  const collisions = collidingClassKeys(classes)
+  // A is not a class key in this dialog (see trainKeyClass), so it is left out of this warning
+  const collisions = collidingClassKeys(classes).filter((c) => c.key?.toUpperCase() !== SAVE_TRAIN_KEY)
+  const trainKeyClass = classes.find((c) => c.key?.toUpperCase() === SAVE_TRAIN_KEY)
   const dirty = isDirty(record.gt, state.boxes)
-  const save = (): void => onSave(state.boxes)
+
+  /** One save at a time: a second key press while the first is still writing is ignored. */
+  const submitting = useRef(false)
+  const submit = (run: () => unknown): void => {
+    if (submitting.current) return
+    submitting.current = true
+    void Promise.resolve(run()).finally(() => {
+      submitting.current = false
+    })
+  }
+  const save = (): void => submit(() => onSave(state.boxes))
+  const saveMove = (to: 'train' | 'test' | 'validation'): void => submit(() => onSaveAndMove(dirty ? state.boxes : null, to))
 
   // Zoom: the view is the fitted image times `zoom`, inside a scroll box. The fit is measured on the
   // outer box, which never shows scrollbars, so zoom 1 always fits without scrolling.
@@ -64,6 +80,9 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   /** Image point `p` to show at spot `at` (undefined: the centre) once the new zoom is laid out. */
   const anchor = useRef<{ p: { x: number; y: number }; at: ViewSpot | undefined } | null>(null)
+  /** Shift + drag in progress: where it started (mouse and scroll). */
+  const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const [panning, setPanning] = useState(false)
   /** Latest zoom asked for, so wheel events that arrive before a re-render build on each other. */
   const zoomNow = useRef(MIN_ZOOM)
   const [zoomWanted, setZoomWanted] = useState(MIN_ZOOM)
@@ -128,10 +147,13 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
       if (action === null) return
       e.preventDefault()
       e.stopPropagation()
+      // holding a key must not save/move more than once
+      if (e.repeat && (action.kind === 'save' || action.kind === 'saveMove')) return
       if (action.kind === 'class') dispatch({ t: 'class', classId: action.classId })
       else if (action.kind === 'delete') dispatch({ t: 'delete' })
       else if (action.kind === 'zoom') changeZoom(stepZoom(zoomNow.current, action.dir, maxZoom))
-      else onSave(state.boxes)
+      else if (action.kind === 'saveMove') saveMove(action.to)
+      else save()
     }
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
@@ -155,8 +177,16 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
           <Typography variant="h6" sx={{ flex: 1 }}>Edit label: {record.name}</Typography>
           <Button onClick={() => dispatch({ t: 'preds', record })}>Use predictions as label</Button>
           <Button variant="contained" onClick={save} disabled={!dirty}>Save (Ctrl+S)</Button>
+          <Button variant="outlined" onClick={() => saveMove('train')}>Save + train (A)</Button>
+          <Button variant="outlined" onClick={() => saveMove('test')}>Save + test (Ctrl+D)</Button>
+          <Button variant="outlined" onClick={() => saveMove('validation')}>Save + validation (Ctrl+V)</Button>
           <Button onClick={onCancel}>Cancel (Esc)</Button>
         </Box>
+        {trainKeyClass !== undefined && (
+          <Alert severity="warning" sx={{ py: 0 }}>
+            A is Save + train in this dialog, so the class {trainKeyClass.name} has no key here: use its button.
+          </Alert>
+        )}
         {collisions.length > 0 && (
           <Alert severity="warning" sx={{ py: 0 }}>
             Class keys also used by triage: {collisions.map((c) => `${c.key ?? ''} = ${c.name}`).join(', ')}.
@@ -165,7 +195,37 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
         )}
         <Box sx={{ display: 'flex', flex: 1, minHeight: 0, gap: 1 }}>
           <Box ref={ref} sx={{ flex: 1, minWidth: 0, position: 'relative', bgcolor: '#000' }}>
-            <Box ref={setScroller} data-testid="edit-scroll" sx={{ position: 'absolute', inset: 0, overflow: 'auto', display: 'flex' }}>
+            <Box
+              ref={setScroller}
+              data-testid="edit-scroll"
+              sx={{ position: 'absolute', inset: 0, overflow: 'auto', display: 'flex', cursor: panning ? 'grabbing' : undefined }}
+              // Shift + drag moves the image. Capture phase: the press never reaches the box drawing.
+              onPointerDownCapture={(e) => {
+                if (!e.shiftKey || e.button !== 0 || scroller === null) return
+                e.stopPropagation()
+                e.preventDefault()
+                e.currentTarget.setPointerCapture?.(e.pointerId)
+                pan.current = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop }
+                setPanning(true)
+              }}
+              onPointerMoveCapture={(e) => {
+                if (pan.current === null || scroller === null) return
+                e.stopPropagation()
+                const to = panScroll(pan.current, { x: e.clientX, y: e.clientY })
+                scroller.scrollLeft = to.left
+                scroller.scrollTop = to.top
+              }}
+              onPointerUpCapture={(e) => {
+                if (pan.current === null) return
+                e.stopPropagation()
+                pan.current = null
+                setPanning(false)
+              }}
+              onPointerCancelCapture={() => {
+                pan.current = null
+                setPanning(false)
+              }}
+            >
               {image !== null && source.width > 0 && (
                 // margin auto centres a small view and still lets a zoomed one scroll from its edge
                 <Box sx={{ m: 'auto', flexShrink: 0 }}>
@@ -187,7 +247,7 @@ export default function EditDialog({ record, classes, onSave, onCancel }: EditDi
           <Box sx={{ width: 190, display: 'flex', flexDirection: 'column', gap: 0.5, overflow: 'auto' }}>
             <Typography variant="caption">
               Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel
-              zooms at the mouse; Ctrl +/− zooms on the selected box. Scroll to move around.
+              zooms at the mouse; Ctrl +/− zooms on the selected box. Shift + drag moves the image.
             </Typography>
             {classes.map((c) => (
               <Button key={c.id} variant="outlined" onClick={() => dispatch({ t: 'class', classId: c.id })}

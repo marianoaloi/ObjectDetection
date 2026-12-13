@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppStore } from '../../store/store'
-import { record, snapshot } from '../../testing/fixtures'
+import { gt, record, snapshot } from '../../testing/fixtures'
 import { datasetLoaded } from '../dataset/datasetSlice'
 import { clearImageRowCache } from './filtering'
 import { DEFAULT_FILTERS, sanitizeFilters } from './filters'
-import { filtersChanged, panelCountSet } from './reviewSlice'
+import { editOpened, filtersChanged, panelCountSet } from './reviewSlice'
 import {
   selectCurrentRow, selectCustomExpr, selectFilteredRows, selectStats, selectVisibleRows
 } from './selectors'
 import { buildSession, startSessionSaver } from './sessionSaver'
-import { moveCurrent, restoreSession, saveLabel, undoLast } from './thunks'
+import { moveCurrent, moveNamed, restoreSession, saveAndMove, saveLabel, undoLast } from './thunks'
 
 function loaded() {
   const store = createAppStore()
@@ -104,6 +104,45 @@ describe('thunks', () => {
     store.dispatch(filtersChanged({ result: 'any' }))
     await store.dispatch(undoLast())
     expect(store.getState().dataset.records['a.jpg']?.version).toBe(2)
+  })
+  it('save + move: saves the edited label, closes the dialog, then moves that image', async () => {
+    const store = loaded()
+    store.dispatch(editOpened())
+    const boxes = [gt('n1', 2, 0.4)]
+    api().saveLabel.mockResolvedValue(record('a.jpg', 'pending', boxes, [], 1))
+    api().moveImage.mockResolvedValue(record('a.jpg', 'test', boxes, [], 2))
+    await store.dispatch(saveAndMove('a.jpg', boxes, 'test'))
+    expect(api().saveLabel).toHaveBeenCalledWith({ name: 'a.jpg', gt: boxes })
+    expect(api().moveImage).toHaveBeenCalledWith({ name: 'a.jpg', to: 'test' })
+    expect(api().saveLabel.mock.invocationCallOrder[0]).toBeLessThan(api().moveImage.mock.invocationCallOrder[0] ?? 0)
+    expect(store.getState().review.editOpen).toBe(false)
+    expect(selectCurrentRow(store.getState())?.name).toBe('b.jpg')
+  })
+  it('save + move: nothing moves when the save fails, and the dialog stays open', async () => {
+    const store = loaded()
+    store.dispatch(editOpened())
+    api().saveLabel.mockRejectedValue(new Error('disk full'))
+    await store.dispatch(saveAndMove('a.jpg', [], 'train'))
+    expect(api().moveImage).not.toHaveBeenCalled()
+    expect(store.getState().review.editOpen).toBe(true)
+    expect(store.getState().notifications.queue[0]?.message).toContain('disk full')
+  })
+  it('save + move with an unchanged label only moves', async () => {
+    const store = loaded()
+    store.dispatch(editOpened())
+    api().moveImage.mockResolvedValue(record('a.jpg', 'train', [], [], 1))
+    await store.dispatch(saveAndMove('a.jpg', null, 'train'))
+    expect(api().saveLabel).not.toHaveBeenCalled()
+    expect(api().moveImage).toHaveBeenCalledWith({ name: 'a.jpg', to: 'train' })
+    expect(store.getState().review.editOpen).toBe(false)
+  })
+  it('moving a second-panel image by name keeps the first panel where it is', async () => {
+    const store = loaded()
+    api().moveImage.mockResolvedValue(record('b.jpg', 'test', [], [], 1))
+    await store.dispatch(moveNamed('b.jpg', 'test'))
+    expect(api().moveImage).toHaveBeenCalledWith({ name: 'b.jpg', to: 'test' })
+    expect(selectCurrentRow(store.getState())?.name).toBe('a.jpg')
+    expect(names(store)).toEqual(['a.jpg', 'd.jpg'])
   })
   it('says so when there is nothing to undo', async () => {
     const store = loaded()

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { gt, pred } from '../testing/fixtures'
 import {
   applyClass, clampZoom, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, dialogKeyAction, initEdit,
-  isDirty, moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom,
+  isDirty, moveDraw, panScroll, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom,
   viewPointAt, wheelZoom
 } from './editModel'
 
@@ -82,6 +82,16 @@ describe('edit zoom', () => {
     expect(dialogKeyAction({ key: '0', ...e }, map)).toEqual({ kind: 'zoom', dir: 0 })
     expect(dialogKeyAction({ key: '+', ...e, ctrlKey: false }, map)).toBeNull()
   })
+  it('maps A to save + train (over a class using A) and Ctrl+D to save + test', () => {
+    const e = { ctrlKey: false, metaKey: false, altKey: false }
+    const map = new Map([['A', 4], ['D', 1]])
+    expect(dialogKeyAction({ key: 'a', ...e }, map)).toEqual({ kind: 'saveMove', to: 'train' })
+    expect(dialogKeyAction({ key: 'A', ...e }, map)).toEqual({ kind: 'saveMove', to: 'train' })
+    expect(dialogKeyAction({ key: 'd', ...e, ctrlKey: true }, map)).toEqual({ kind: 'saveMove', to: 'test' })
+    expect(dialogKeyAction({ key: 'v', ...e, ctrlKey: true }, map)).toEqual({ kind: 'saveMove', to: 'validation' })
+    expect(dialogKeyAction({ key: 'd', ...e }, map)).toEqual({ kind: 'class', classId: 1 })
+    expect(dialogKeyAction({ key: 'a', ...e, altKey: true }, map)).toBeNull()
+  })
   it('steps through the levels and stays within 1..max', () => {
     expect(stepZoom(1, 1, 8)).toBe(1.25)
     expect(stepZoom(1.3, 1, 8)).toBe(1.5)
@@ -129,6 +139,11 @@ describe('edit zoom', () => {
     const fromFit = viewPointAt({ ...box, scrollLeft: 0, scrollTop: 0 }, { width: 300, height: 200 }, { x: 250, y: 150 })
     expect(fromFit).toEqual({ x: 0.5, y: 0.25 })
     expect(scrollToPlace(fromFit, box, { width: 600, height: 480 }, { x: 250, y: 150 })).toEqual({ left: 50, top: 0 })
+  })
+  it('Shift + drag: the image follows the mouse', () => {
+    const start = { x: 500, y: 400, left: 300, top: 200 }
+    expect(panScroll(start, { x: 450, y: 420 })).toEqual({ left: 350, top: 180 })
+    expect(panScroll(start, { x: 900, y: 700 })).toEqual({ left: 0, top: 0 })
   })
   it('turns Ctrl + wheel into a smooth zoom', () => {
     expect(wheelZoom(1, -100, 0, 8)).toBeCloseTo(Math.exp(0.2))

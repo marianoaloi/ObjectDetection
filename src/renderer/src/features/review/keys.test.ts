@@ -11,6 +11,7 @@ describe('triage keys', () => {
     expect(k('F')).toEqual({ kind: 'move', to: 'R' })
     expect(k('ArrowRight')).toEqual({ kind: 'move', to: 'R' })
     expect(k('d')).toEqual({ kind: 'move', to: 'test' })
+    expect(k('v')).toEqual({ kind: 'move', to: 'validation' })
   })
   it('maps navigation, undo, edit, tags and panels', () => {
     expect(k(' ')).toEqual({ kind: 'next' })
