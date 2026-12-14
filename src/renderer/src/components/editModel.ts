@@ -121,6 +121,26 @@ export function replaceWithPredictions(state: EditState, preds: readonly PredBox
   return { ...state, boxes, selectedId: null, pending: null, nextId: state.nextId + preds.length }
 }
 
+/** A Shift press that moves less than this many CSS pixels is a click (copy a prediction), else a pan. */
+export const SHIFT_CLICK_PX = 4
+
+/** The smallest-area prediction containing the point (edges count as inside), or null. */
+export function pickPred(preds: readonly PredBox[], p: { x: number; y: number }): PredBox | null {
+  let best: PredBox | null = null
+  for (const b of preds) {
+    const inside = Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2
+    if (inside && (best === null || b.w * b.h < best.w * best.h)) best = b
+  }
+  return best
+}
+
+/** Copies a prediction into the label as a new box and selects it; existing boxes are untouched. */
+export function copyPrediction(state: EditState, pred: PredBox): EditState {
+  const id = `new-${String(state.nextId)}`
+  const box: GtBox = { id, classId: pred.classId, x: pred.x, y: pred.y, w: pred.w, h: pred.h }
+  return { ...state, boxes: [...state.boxes, box], selectedId: id, pending: null, anchor: null, draft: null, nextId: state.nextId + 1 }
+}
+
 export function isDirty(original: readonly GtBox[], boxes: readonly GtBox[]): boolean {
   if (original.length !== boxes.length) return true
   return boxes.some((b, i) => {

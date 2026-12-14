@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { gt, pred } from '../testing/fixtures'
 import {
-  applyClass, clampZoom, deleteBoxes, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, dialogKeyAction, initEdit,
-  isDirty, moveDraw, panScroll, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom,
-  viewPointAt, wheelZoom
+  applyClass, clampZoom, copyPrediction, deleteBoxes, deleteSelected, focusPoint, isClick, MAX_ZOOM, maxZoomFor, pickBox, pickPred,
+  dialogKeyAction, initEdit, isDirty, moveDraw, panScroll, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox,
+  SHIFT_CLICK_PX, stepZoom, viewPointAt, wheelZoom
 } from './editModel'
 
 const VIEW = { width: 1000, height: 800 }
@@ -190,5 +190,67 @@ describe('panScroll', () => {
     const start = { x: 500, y: 400, left: 300, top: 200 }
     panScroll(start, { x: 450, y: 350 })
     expect(start).toEqual({ x: 500, y: 400, left: 300, top: 200 })
+  })
+})
+
+describe('copy a prediction', () => {
+  const big = { id: 'pb', classId: 0, conf: 0.9, x: 0.5, y: 0.5, w: 0.5, h: 0.5 }
+  const small = { id: 'ps', classId: 2, conf: 0.7, x: 0.5, y: 0.5, w: 0.25, h: 0.25 }
+
+  it('a Shift click is at most 4 px', () => {
+    expect(SHIFT_CLICK_PX).toBe(4)
+  })
+  it('pickPred picks the smallest prediction containing the point', () => {
+    expect(pickPred([big, small], { x: 0.5, y: 0.5 })?.id).toBe('ps')
+    expect(pickPred([small, big], { x: 0.5, y: 0.5 })?.id).toBe('ps')
+    expect(pickPred([big, small], { x: 0.3, y: 0.5 })?.id).toBe('pb')
+  })
+  it('pickPred returns null outside all predictions or with none', () => {
+    expect(pickPred([big, small], { x: 0.9, y: 0.9 })).toBeNull()
+    expect(pickPred([big, small], { x: 0.5, y: 0.1 })).toBeNull()
+    expect(pickPred([], { x: 0.5, y: 0.5 })).toBeNull()
+  })
+  it('pickPred counts edges as inside', () => {
+    expect(pickPred([big], { x: 0.25, y: 0.5 })?.id).toBe('pb')
+    expect(pickPred([big], { x: 0.75, y: 0.75 })?.id).toBe('pb')
+    expect(pickPred([big], { x: 0.5, y: 0.25 })?.id).toBe('pb')
+    expect(pickPred([big], { x: 0.76, y: 0.5 })).toBeNull()
+  })
+  it('appends one box with the exact geometry and class, no conf', () => {
+    const start = initEdit([gt('g0', 0, 0.3)])
+    const p = pred('p0', 1, 0.7, 0.42)
+    const s = copyPrediction(start, p)
+    expect(s.boxes).toHaveLength(2)
+    expect(s.boxes[1]).toEqual({ id: 'new-1', classId: 1, x: p.x, y: p.y, w: p.w, h: p.h })
+    expect(s.boxes[1]).not.toHaveProperty('conf')
+  })
+  it('takes the id from nextId, increments it, selects the new box and clears pending', () => {
+    const start = { ...initEdit([]), nextId: 7, pending: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 }, selectedId: null }
+    const s = copyPrediction(start, pred('p0', 2, 0.5))
+    expect(s.boxes[0]?.id).toBe('new-7')
+    expect(s.nextId).toBe(8)
+    expect(s.selectedId).toBe('new-7')
+    expect(s.pending).toBeNull()
+    expect(s.anchor).toBeNull()
+    expect(s.draft).toBeNull()
+  })
+  it('leaves the existing boxes untouched', () => {
+    const start = selectBox(initEdit([gt('g0', 0, 0.3), gt('g1', 1, 0.6)]), 'g0')
+    const before = start.boxes.map((b) => ({ ...b }))
+    const s = copyPrediction(start, pred('p0', 2, 0.5))
+    expect(s.boxes.slice(0, 2)).toEqual(before)
+    expect(s.boxes[0]).toBe(start.boxes[0])
+    expect(start.boxes).toHaveLength(2)
+  })
+  it('two copies of the same prediction get different ids', () => {
+    const p = pred('p0', 1, 0.5)
+    const s = copyPrediction(copyPrediction(initEdit([]), p), p)
+    expect(s.boxes.map((b) => b.id)).toEqual(['new-1', 'new-2'])
+    expect(s.selectedId).toBe('new-2')
+  })
+  it('the result is dirty versus the original label', () => {
+    const original = [gt('g0', 0, 0.3)]
+    const s = copyPrediction(initEdit(original), pred('p0', 0, 0.3))
+    expect(isDirty(original, s.boxes)).toBe(true)
   })
 })

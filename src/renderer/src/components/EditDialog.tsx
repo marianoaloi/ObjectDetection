@@ -6,13 +6,14 @@ import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
-import type { ClassInfo, ImageRecord } from '@shared/domain'
+import type { ClassInfo, ImageRecord, PredBox } from '@shared/domain'
 import { toImageUrl } from '@shared/imageUrl'
 import { collidingClassKeys } from '../features/review/keys'
 import BoxStage from './BoxStage'
 import ZoomClassPanel from './ZoomClassPanel'
 import {
-  applyClass, clampZoom, deleteBoxes, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty, maxZoomFor, MIN_ZOOM,
+  applyClass, clampZoom, copyPrediction, deleteBoxes, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty,
+  maxZoomFor, MIN_ZOOM, pickPred, SHIFT_CLICK_PX,
   moveDraw, pressDraw, releaseDraw, replaceWithPredictions, scrollToPlace, selectBox, stepZoom, viewPointAt,
   panScroll, SAVE_TRAIN_KEY, wheelZoom, type EditState, type ViewSpot
 } from './editModel'
@@ -30,6 +31,7 @@ type Action =
   | { t: 'delete' }
   | { t: 'deleteIds'; ids: string[] }
   | { t: 'preds'; record: ImageRecord }
+  | { t: 'copyPred'; pred: PredBox }
 
 function reducer(state: EditState, a: Action): EditState {
   switch (a.t) {
@@ -41,6 +43,7 @@ function reducer(state: EditState, a: Action): EditState {
     case 'delete': return deleteSelected(state)
     case 'deleteIds': return deleteBoxes(state, a.ids)
     case 'preds': return replaceWithPredictions(state, a.record.preds)
+    case 'copyPred': return copyPrediction(state, a.pred)
   }
 }
 
@@ -87,7 +90,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
   /** Image point `p` to show at spot `at` (undefined: the centre) once the new zoom is laid out. */
   const anchor = useRef<{ p: { x: number; y: number }; at: ViewSpot | undefined } | null>(null)
   /** Shift + drag in progress: where it started (mouse and scroll). */
-  const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const pan = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null)
+  /** The inner box wrapping the stage: its rect maps a Shift+click to image coordinates. */
+  const stageBox = useRef<HTMLDivElement | null>(null)
   const [panning, setPanning] = useState(false)
   /** Class panel hover: these boxes are drawn highlighted. */
   const [hoverClass, setHoverClass] = useState<number | null>(null)
@@ -167,6 +172,15 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   })
+  /** Shift+click: copy the smallest prediction under the pointer into the label. */
+  const copyPredAt = (clientX: number, clientY: number): void => {
+    const rect = stageBox.current?.getBoundingClientRect()
+    if (rect === undefined || rect.width <= 0 || rect.height <= 0) return
+    const p = { x: (clientX - rect.left) / rect.width, y: (clientY - rect.top) / rect.height }
+    if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return
+    const hit = pickPred(record.preds, p)
+    if (hit !== null) dispatch({ t: 'copyPred', pred: hit })
+  }
   const shapes: Shape[] = [
     ...record.preds.map<Shape>((p) => ({
       id: `pred:${p.id}`, box: p, color: '#e040fb', dashed: true, strokeWidth: 1.5,
@@ -217,12 +231,13 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
                 e.stopPropagation()
                 e.preventDefault()
                 e.currentTarget.setPointerCapture?.(e.pointerId)
-                pan.current = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop }
+                pan.current = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, moved: false }
                 setPanning(true)
               }}
               onPointerMoveCapture={(e) => {
                 if (pan.current === null || scroller === null) return
                 e.stopPropagation()
+                if (Math.max(Math.abs(e.clientX - pan.current.x), Math.abs(e.clientY - pan.current.y)) >= SHIFT_CLICK_PX) pan.current.moved = true
                 const to = panScroll(pan.current, { x: e.clientX, y: e.clientY })
                 scroller.scrollLeft = to.left
                 scroller.scrollTop = to.top
@@ -230,8 +245,10 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
               onPointerUpCapture={(e) => {
                 if (pan.current === null) return
                 e.stopPropagation()
+                const clicked = !pan.current.moved
                 pan.current = null
                 setPanning(false)
+                if (clicked) copyPredAt(e.clientX, e.clientY)
               }}
               onPointerCancelCapture={() => {
                 pan.current = null
@@ -240,7 +257,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
             >
               {image !== null && source.width > 0 && (
                 // margin auto centres a small view and still lets a zoomed one scroll from its edge
-                <Box sx={{ m: 'auto', flexShrink: 0 }}>
+                <Box ref={stageBox} sx={{ m: 'auto', flexShrink: 0 }}>
                   <BoxStage
                     image={image}
                     width={viewW}
@@ -280,7 +297,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
         </Box>
         <Typography variant="caption" color="text.secondary">
           Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel zooms at the mouse;
-          Ctrl +/− zooms on the selected box. Shift + drag moves the image. In the panel: click picks, Shift+click deletes.
+          Ctrl +/− zooms on the selected box. Shift + drag moves the image. Shift+click a model box copies it into the label. In the panel: click picks, Shift+click deletes.
         </Typography>
         <Box data-testid="edit-class-row" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
           {classes.map((c) => (
