@@ -33,7 +33,7 @@ export default function Footer() {
         {btn('Skip', 'Space/↓', () => dispatch(goNext()))}
         {btn('Back', '↑', () => dispatch(goPrev()))}
         {btn('Undo', 'Ctrl+Z', () => void dispatch(undoLast()), false)}
-        {btn('Edit', 'Enter', () => dispatch(editOpened()))}
+        {btn('Edit', 'Shift+click', () => dispatch(editOpened()))}
         <FormControlLabel label="GT" control={<Checkbox checked={showGt} onChange={(e) => { e.target.blur(); dispatch(showGtSet(e.target.checked)) }} />} />
         <FormControlLabel label="Pred" control={<Checkbox checked={showPred} onChange={(e) => { e.target.blur(); dispatch(showPredSet(e.target.checked)) }} />} />
         <FormControlLabel label="Hide tags (H)" control={<Checkbox checked={hideTags} onChange={(e) => { e.target.blur(); dispatch(hideTagsToggled()) }} />} />

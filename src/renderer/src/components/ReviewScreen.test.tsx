@@ -6,6 +6,16 @@ import App from '../App'
 import { createAppStore } from '../store/store'
 import { record, snapshot } from '../testing/fixtures'
 
+function firstImagePanel(): HTMLElement {
+  const panel = screen.getAllByTestId('image-panel')[0]
+  if (panel === undefined) throw new Error('no image panel')
+  return panel
+}
+/** Shift+click on the first image: opens the edit dialog. */
+function shiftClickImage(): void {
+  fireEvent.click(firstImagePanel(), { shiftKey: true })
+}
+
 vi.mock('react-konva', () => ({
   Stage: () => null, Layer: () => null, Rect: () => null, Group: () => null,
   Image: () => null, Label: () => null, Tag: () => null, Text: () => null
@@ -45,10 +55,19 @@ describe('ReviewScreen', () => {
     expect(await screen.findByText(/b\.jpg\s+\[pending\]\s+1\/2/)).toBeInTheDocument()
   })
 
-  it('Enter opens the edit dialog, where triage keys are off, and Esc cancels', async () => {
+  it('Enter and a plain click on the image do not open the edit dialog', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     await userEvent.keyboard('{Enter}')
+    fireEvent.click(firstImagePanel())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument()
+  })
+
+  it('Shift+click on the image opens the edit dialog, where triage keys are off, and Esc cancels', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    shiftClickImage()
     expect(await screen.findByText(/Edit label: a\.jpg/)).toBeInTheDocument()
     expect(screen.getByText(/Class keys also used by triage/)).toBeInTheDocument()
     await userEvent.keyboard('f')
@@ -85,7 +104,7 @@ describe('ReviewScreen', () => {
   it('the edit dialog shows the zoom slider', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
-    await userEvent.keyboard('{Enter}')
+    shiftClickImage()
     expect(await screen.findByRole('slider', { name: 'Zoom' })).toBeInTheDocument()
     expect(screen.getByTestId('zoom-label')).toHaveTextContent('Zoom 100%')
     // Ctrl + wheel is taken for zoom (no page scroll/zoom); a plain wheel still scrolls
@@ -98,7 +117,7 @@ describe('ReviewScreen', () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     api().moveImage.mockResolvedValue(record('a.jpg', 'train', [], [], 1))
-    await userEvent.keyboard('{Enter}')
+    shiftClickImage()
     await screen.findByText(/Edit label: a\.jpg/)
     await userEvent.keyboard('{a>3/}')
     await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
@@ -112,7 +131,7 @@ describe('ReviewScreen', () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     api().moveImage.mockResolvedValue(record('a.jpg', 'test', [], [], 1))
-    await userEvent.keyboard('{Enter}')
+    shiftClickImage()
     await screen.findByText(/Edit label: a\.jpg/)
     await userEvent.keyboard('{Control>}d{/Control}')
     await waitFor(() => expect(api().moveImage).toHaveBeenCalledWith({ name: 'a.jpg', to: 'test' }))
@@ -157,7 +176,7 @@ describe('EditDialog crop', () => {
   async function openEdit(): Promise<void> {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
-    await userEvent.keyboard('{Enter}')
+    shiftClickImage()
     await screen.findByText(/Edit label: a\.jpg/)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Crop (Ctrl+X)' })).toBeEnabled())
   }

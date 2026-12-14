@@ -16,10 +16,12 @@ export interface ImagePanelProps {
   showPred: boolean
   hideTags: boolean
   onActivate: () => void
+  /** Shift+click on the image opens the edit dialog for this panel. */
+  onEdit: () => void
 }
 
 export default function ImagePanel(props: ImagePanelProps) {
-  const { row, active, classNameOf, showGt, showPred, hideTags, onActivate } = props
+  const { row, active, classNameOf, showGt, showPred, hideTags, onActivate, onEdit } = props
   const { ref, size } = useElementSize<HTMLDivElement>()
   const path = row.record.imagePath
   const { image } = useLoadedImage(path === null ? null : toImageUrl(path, row.record.version))
@@ -32,7 +34,9 @@ export default function ImagePanel(props: ImagePanelProps) {
   return (
     <Box
       data-testid="image-panel"
-      onClick={onActivate}
+      onClick={(e) => (e.shiftKey ? onEdit() : onActivate())}
+      // Shift+click would otherwise extend a text selection across the page
+      onMouseDown={(e) => { if (e.shiftKey) e.preventDefault() }}
       sx={{
         flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: '#000',
         border: 2, borderColor: active ? 'primary.main' : 'transparent', overflow: 'hidden'

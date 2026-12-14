@@ -19,7 +19,7 @@ describe('triage keys', () => {
     expect(k('ArrowUp')).toEqual({ kind: 'prev' })
     expect(k('z', { ctrlKey: true })).toEqual({ kind: 'undo' })
     expect(k('Backspace')).toEqual({ kind: 'undo' })
-    expect(k('Enter')).toEqual({ kind: 'edit' })
+    expect(k('Enter')).toBeNull()
     expect(k('e')).toEqual({ kind: 'edit' })
     expect(k('h')).toEqual({ kind: 'hideTags' })
     expect(k('3')).toEqual({ kind: 'panels', count: 3 })

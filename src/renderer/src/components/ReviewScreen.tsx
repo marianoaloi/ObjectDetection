@@ -70,6 +70,10 @@ export default function ReviewScreen() {
                 showPred={review.showPred}
                 hideTags={review.hideTags}
                 onActivate={() => dispatch(activePanelSet(i))}
+                onEdit={() => {
+                  dispatch(activePanelSet(i))
+                  if (selectActiveRow(store.getState()) !== null) dispatch(editOpened())
+                }}
               />
             ))}
           </Box>

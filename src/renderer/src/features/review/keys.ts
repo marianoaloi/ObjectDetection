@@ -45,7 +45,6 @@ export function actionForKey(event: KeyLike): TriageAction | null {
       return { kind: 'prev' }
     case 'Backspace':
       return { kind: 'undo' }
-    case 'Enter':
     case 'e':
       return { kind: 'edit' }
     case 'h':
