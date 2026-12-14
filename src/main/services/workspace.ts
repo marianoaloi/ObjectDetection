@@ -5,24 +5,29 @@ import {
   type DatasetSnapshot,
   type ImageRecord,
   type JournalEntry,
+  type PredBox,
   type Split
 } from '../../shared/domain'
-import type { MoveRequest, OpenDatasetRequest, SaveLabelRequest, UndoResult } from '../../shared/ipc'
+import type { EditImageRequest, MoveRequest, OpenDatasetRequest, SaveLabelRequest, UndoResult } from '../../shared/ipc'
+import { isNeutralEdit } from '../../shared/core/imageEdit'
 import { formatYoloLabel, parseYoloLabel } from '../../shared/core/yolo'
 import type { PathApprovals } from './approvals'
-import { buildClassSet, buildRecords, relocate } from './dataset'
+import { buildClassSet, buildRecords, fitPreds, relocate } from './dataset'
 import { readTextIfExists } from './fsutil'
-import { appendJournal, latestUndoable, newEntry, readJournal } from './journal'
+import { applyImageEdit } from './imageEdit'
+import { activeEdits, appendJournal, latestUndoable, newEntry, readJournal } from './journal'
 import { labelPathFor, writeLabelText } from './labels'
 import { moveImageFiles } from './mover'
 import { DB_FILE, checkFileWithExtension, checkRoot } from './pathChecks'
 import { ResultsDb } from './resultsDb'
-import { undoLabel, undoMove } from './undo'
+import { undoEdit, undoLabel, undoMove } from './undo'
 
 interface Open {
   root: string
   runId: number
   classCount: number
+  /** Predictions as stored in compare_results.db (normalized to the original images). */
+  rawPreds: ReadonlyMap<string, PredBox[]>
   records: Map<string, ImageRecord>
 }
 
@@ -103,12 +108,15 @@ export class Workspace {
     const runs = db.runs()
     if (runs.length === 0) throw new Error('compare_results.db has no runs.')
     const run = runs.find((r) => r.id === wantedRun) ?? runs[runs.length - 1]
-    const { records, warnings } = await buildRecords(root, db.imageNames(run.id), db.predictions(run.id))
+    const rawPreds = db.predictions(run.id)
+    const edits = activeEdits(await readJournal(root))
+    const { records, warnings } = await buildRecords(root, db.imageNames(run.id), rawPreds, edits)
     const classSet = await buildClassSet(db.classNames(run.id), maloiPath, configPath, warnings)
     this.open = {
       root,
       runId: run.id,
       classCount: classSet.classes.length,
+      rawPreds,
       records: new Map(records.map((r) => [r.name, r]))
     }
     return { root, dbPath, runs, runId: run.id, iouThr: run.iouThr, classSet, images: records, warnings }
@@ -164,6 +172,34 @@ export class Workspace {
     return this.store({ ...record, labelPath: path, gt: parseYoloLabel(after).boxes, version: record.version + 1 })
   }
 
+  editImage(req: EditImageRequest): Promise<ImageRecord> {
+    return this.serial(() => this.editImageNow(req))
+  }
+
+  private async editImageNow(req: EditImageRequest): Promise<ImageRecord> {
+    const { root } = this.require()
+    const record = this.record(req.name)
+    if (record.imagePath === null) throw new Error(`Image "${req.name}" was not found on disk.`)
+    if (isNeutralEdit(req.edit)) throw new Error('Nothing to apply: the edit is neutral.')
+    const applied = await applyImageEdit(root, record.split, req.name, req.edit)
+    try {
+      await appendJournal(root, applied.entry)
+    } catch (error) {
+      const back = await applied.rollback().then(
+        () => 'the edit was reverted',
+        (e: unknown) => `REVERT FAILED (${String(e)}); the original is at ${applied.entry.backupPath}`
+      )
+      throw new Error(`Could not write the journal, ${back}: ${String(error)}`)
+    }
+    return this.store(await this.refit(root, await relocate(root, record, record.split)))
+  }
+
+  /** Re-fits the predictions of `record` (normalized to the original image) over its active edits. */
+  private async refit(root: string, record: ImageRecord): Promise<ImageRecord> {
+    const steps = activeEdits(await readJournal(root)).get(record.name)
+    return { ...record, preds: fitPreds(this.require().rawPreds.get(record.name) ?? [], steps) }
+  }
+
   undo(): Promise<UndoResult> {
     return this.serial(() => this.undoNow())
   }
@@ -174,18 +210,24 @@ export class Workspace {
     const entry = latestUndoable(entries)
     if (!entry) return { undone: null, record: null }
     const record = this.record(entry.name)
-    const split = await this.revert(root, entry, record).catch((error: unknown) => {
-      const what = entry.kind === 'move' ? `move of "${entry.name}" to ${entry.to}` : `label edit of "${entry.name}"`
+    const reverted = await this.revert(root, entry, record).catch((error: unknown) => {
+      const what =
+        entry.kind === 'move'
+          ? `move of "${entry.name}" to ${entry.to}`
+          : entry.kind === 'edit'
+            ? `image edit of "${entry.name}"`
+            : `label edit of "${entry.name}"`
       const reason = error instanceof Error ? error.message : String(error)
       throw new Error(`Cannot undo the latest change (${what}): ${reason}`)
     })
     try {
       await appendJournal(root, newEntry({ kind: 'undo', name: entry.name, undoes: entry.id }))
     } catch (error) {
-      await this.reapply(root, entry, record).catch(() => undefined)
+      await (reverted.redo ?? (() => this.reapply(root, entry, record)))().catch(() => undefined)
       throw new Error(`Could not write the journal, the undo was reverted: ${String(error)}`)
     }
-    return { undone: entry, record: this.store(await relocate(root, record, split)) }
+    const fresh = await relocate(root, record, reverted.split)
+    return { undone: entry, record: this.store(entry.kind === 'edit' ? await this.refit(root, fresh) : fresh) }
   }
 
   /** Puts the disk back to the state before a revert (used when the 'undo' journal append fails). */
@@ -197,13 +239,18 @@ export class Workspace {
     }
   }
 
-  private async revert(root: string, entry: JournalEntry, record: ImageRecord): Promise<Split> {
+  private async revert(
+    root: string,
+    entry: JournalEntry,
+    record: ImageRecord
+  ): Promise<{ split: Split; redo?: () => Promise<void> }> {
     if (entry.kind === 'move') {
       if (record.split !== entry.to) throw new Error(`Cannot undo: "${entry.name}" is no longer in ${entry.to}.`)
-      return undoMove(root, entry)
+      return { split: await undoMove(root, entry) }
     }
+    if (entry.kind === 'edit') return { split: record.split, ...(await undoEdit(root, entry, record.split)) }
     await undoLabel(root, entry, record.split)
-    return record.split
+    return { split: record.split }
   }
 
   async journal(): Promise<JournalEntry[]> {

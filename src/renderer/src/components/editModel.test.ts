@@ -77,6 +77,14 @@ describe('edit model', () => {
     expect(dialogKeyAction({ key: 's', ...e, ctrlKey: true }, map)).toEqual({ kind: 'save' })
     expect(dialogKeyAction({ key: 'x', ...e }, map)).toBeNull()
   })
+  it('maps Ctrl+X (and Cmd+X, either case) to the crop action', () => {
+    const e = { ctrlKey: false, metaKey: false, altKey: false }
+    const map = new Map([['X', 1]])
+    expect(dialogKeyAction({ key: 'x', ...e, ctrlKey: true }, map)).toEqual({ kind: 'crop' })
+    expect(dialogKeyAction({ key: 'X', ...e, ctrlKey: true }, map)).toEqual({ kind: 'crop' })
+    expect(dialogKeyAction({ key: 'x', ...e, metaKey: true }, map)).toEqual({ kind: 'crop' })
+    expect(dialogKeyAction({ key: 'x', ...e }, map)).toEqual({ kind: 'class', classId: 1 })
+  })
 })
 
 describe('edit zoom', () => {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { createAppStore } from '../store/store'
 import { record, snapshot } from '../testing/fixtures'
@@ -125,5 +125,90 @@ describe('ReviewScreen', () => {
     api().moveImage.mockRejectedValue(new Error('Cannot move: destination already exists'))
     await userEvent.keyboard('d')
     expect(await screen.findByText(/destination already exists/)).toBeInTheDocument()
+  })
+})
+
+/** jsdom never loads images: this one "loads" right after `src` is set, as a 100x60 picture. */
+class LoadingImage {
+  onload: (() => void) | null = null
+  onerror: (() => void) | null = null
+  naturalWidth = 100
+  naturalHeight = 60
+  width = 100
+  height = 60
+  private url = ''
+  get src(): string {
+    return this.url
+  }
+  set src(value: string) {
+    this.url = value
+    setTimeout(() => this.onload?.(), 0)
+  }
+}
+
+describe('EditDialog crop', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Image', LoadingImage)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function openEdit(): Promise<void> {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    await userEvent.keyboard('{Enter}')
+    await screen.findByText(/Edit label: a\.jpg/)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Crop (Ctrl+X)' })).toBeEnabled())
+  }
+  const cropTitle = () => screen.queryByRole('heading', { name: 'Crop a.jpg' })
+
+  it('shows the Crop (Ctrl+X) button and the Ctrl+X hint', async () => {
+    await openEdit()
+    expect(screen.getByText(/Ctrl\+X crops/)).toBeInTheDocument()
+  })
+
+  it('the button opens the crop dialog and Esc closes only the crop dialog', async () => {
+    await openEdit()
+    await userEvent.click(screen.getByRole('button', { name: 'Crop (Ctrl+X)' }))
+    expect(await screen.findByRole('dialog', { name: 'Crop a.jpg' })).toBeInTheDocument()
+    expect(screen.getByText('Brightness: 0')).toBeInTheDocument()
+    expect(screen.getByText('Contrast: 1.00')).toBeInTheDocument()
+    expect(screen.getByText('Rotation: 0°')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(cropTitle()).not.toBeInTheDocument())
+    expect(screen.getByText(/Edit label: a\.jpg/)).toBeInTheDocument()
+    expect(api().editImage).not.toHaveBeenCalled()
+  })
+
+  it('Ctrl+X opens the crop dialog; Apply without changes edits nothing', async () => {
+    await openEdit()
+    await userEvent.keyboard('{Control>}x{/Control}')
+    expect(await screen.findByRole('dialog', { name: 'Crop a.jpg' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Apply (Enter)' }))
+    await waitFor(() => expect(cropTitle()).not.toBeInTheDocument())
+    expect(api().editImage).not.toHaveBeenCalled()
+    expect(screen.getByText(/Edit label: a\.jpg/)).toBeInTheDocument()
+  })
+
+  it('Apply sends the adjustment through editImage and the edit dialog stays open', async () => {
+    await openEdit()
+    api().editImage.mockResolvedValue(record('a.jpg', 'pending', [], [], 1))
+    await userEvent.keyboard('{Control>}x{/Control}')
+    await screen.findByRole('dialog', { name: 'Crop a.jpg' })
+    const brightness = screen.getByRole('slider', { name: /Brightness/ })
+    fireEvent.change(brightness, { target: { value: '50' } })
+    expect(await screen.findByText('Brightness: 50')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Apply (Enter)' }))
+    await waitFor(() =>
+      expect(api().editImage).toHaveBeenCalledWith({
+        name: 'a.jpg',
+        edit: { crop: null, bright: 50 / 255, contrast: null, transpose: null }
+      })
+    )
+    expect(api().saveLabel).not.toHaveBeenCalled()
+    expect(api().editImage).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(cropTitle()).not.toBeInTheDocument())
+    expect(await screen.findByText(/Edit label: a\.jpg/)).toBeInTheDocument()
   })
 })

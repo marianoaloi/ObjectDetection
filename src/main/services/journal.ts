@@ -6,16 +6,28 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import { SPLITS, type JournalEntry, type Split } from '../../shared/domain'
+import type { Size } from '../../shared/core/imageEdit'
+import { SPLITS, type ImageEdit, type JournalEntry, type Split } from '../../shared/domain'
 import { isErrno } from './fsutil'
 
 export const JOURNAL_RELATIVE = 'tmp/objdet-journal.jsonl'
 
 const filePair = z.object({ from: z.string(), to: z.string() })
+const num = z.number().finite()
+const editSchema = z.object({
+  crop: z.object({ x: num, y: num, w: num, h: num }).nullable(),
+  bright: num.nullable(),
+  contrast: num.nullable(),
+  transpose: num.nullable()
+})
 const entrySchema = z.object({
   id: z.string(),
   at: z.string(),
-  kind: z.enum(['move', 'label', 'undo']),
+  kind: z.enum(['move', 'label', 'undo', 'edit']),
+  edit: editSchema.optional(),
+  size: z.object({ width: num, height: num }).optional(),
+  backupPath: z.string().optional(),
+  writtenSha: z.string().optional(),
   name: z.string(),
   from: z.enum(SPLITS as [Split, ...Split[]]).optional(),
   to: z.enum(SPLITS as [Split, ...Split[]]).optional(),
@@ -86,6 +98,19 @@ async function endsWithoutNewline(handle: Awaited<ReturnType<typeof open>>): Pro
   const buffer = Buffer.alloc(1)
   await handle.read(buffer, 0, 1, size - 1)
   return buffer[0] !== 0x0a
+}
+
+/** Active (not undone) 'edit' entries per image name, in journal order, as the steps applyEdits folds. */
+export function activeEdits(entries: readonly JournalEntry[]): Map<string, Array<{ edit: ImageEdit; size: Size }>> {
+  const reverted = new Set(entries.flatMap((e) => (e.undoes ? [e.undoes] : [])))
+  const byName = new Map<string, Array<{ edit: ImageEdit; size: Size }>>()
+  for (const e of entries) {
+    if (e.kind !== 'edit' || !e.edit || !e.size || reverted.has(e.id)) continue
+    const steps = byName.get(e.name) ?? []
+    steps.push({ edit: e.edit, size: e.size })
+    byName.set(e.name, steps)
+  }
+  return byName
 }
 
 /** The latest move/label entry that no later 'undo' entry has reverted, or null. */

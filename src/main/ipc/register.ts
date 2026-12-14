@@ -36,6 +36,7 @@ export function registerIpc(d: IpcDeps): void {
     d.workspace.moveImage({ name: req.name, to: req.to as Split })
   )
   on(IPC_CHANNELS.saveLabel, S.saveLabelSchema, (req: Parameters<Workspace['saveLabel']>[0]) => d.workspace.saveLabel(req))
+  on(IPC_CHANNELS.editImage, S.editImageSchema, (req: Parameters<Workspace['editImage']>[0]) => d.workspace.editImage(req))
   on(IPC_CHANNELS.undo, S.noArgsSchema, () => d.workspace.undo())
   on(IPC_CHANNELS.journal, S.noArgsSchema, () => d.workspace.journal())
   on(IPC_CHANNELS.loadSession, S.noArgsSchema, () => loadSession(d.userDataDir))

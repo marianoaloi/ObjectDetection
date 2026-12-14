@@ -1,5 +1,5 @@
 /** Side effects of the review screen: every disk change goes through window.api (main does it). */
-import type { GtBox, Split } from '@shared/domain'
+import type { GtBox, ImageEdit, Split } from '@shared/domain'
 import type { OpenDatasetRequest } from '@shared/ipc'
 import type { AppDispatch, RootState } from '../../store/store'
 import { datasetFailed, datasetLoaded, datasetLoading, recordUpdated } from '../dataset/datasetSlice'
@@ -170,6 +170,28 @@ export const saveLabel =
         dispatch(recordUpdated(record))
         dispatch(editClosed())
         dispatch(settle(name, was, false))
+        return true
+      } catch (error: unknown) {
+        dispatch(toast('error', errorMessage(error)))
+        return false
+      } finally {
+        dispatch(busyChanged(-1))
+      }
+    })
+
+/**
+ * Edit dialog Ctrl+X: save the label first when `gt` is not null (the dialog stays open), then crop /
+ * adjust / rotate the image in place. The dialog stays open on the same image (re-keyed by the new
+ * record version). True when everything was applied.
+ */
+export const editImageOf =
+  (name: string, gt: GtBox[] | null, edit: ImageEdit): AppThunk<Promise<boolean>> =>
+  (dispatch) =>
+    enqueue(async () => {
+      dispatch(busyChanged(1))
+      try {
+        if (gt !== null) dispatch(recordUpdated(await window.api.saveLabel({ name, gt })))
+        dispatch(recordUpdated(await window.api.editImage({ name, edit })))
         return true
       } catch (error: unknown) {
         dispatch(toast('error', errorMessage(error)))

@@ -139,12 +139,29 @@ export interface DatasetSnapshot {
   warnings: string[]
 }
 
+/**
+ * An image edit from the crop dialog, with the scales of VideoEditor's CropResult. null = unchanged.
+ * Legacy rule (VideoEditor imageOps.applyEdit): with a crop ONLY the crop is applied; without one,
+ * brightness/contrast and then the rotation are applied, the rotation keeping the canvas size
+ * (black corners). Pixel values are of the image as displayed (EXIF orientation applied).
+ */
+export interface ImageEdit {
+  /** Integer source pixels; x, y >= 0, w, h >= 1, inside the image. */
+  crop: { x: number; y: number; w: number; h: number } | null
+  /** -1..1 (slider / 255). Output = in * contrast + bright * 255, clamped. */
+  bright: number | null
+  /** -4..4, 1 = neutral (slider / 100). */
+  contrast: number | null
+  /** -slider degrees: -180..180, a multiple of 45. Positive = counter-clockwise on screen. */
+  transpose: number | null
+}
+
 /** One entry of the append-only journal at <root>/tmp/objdet-journal.jsonl. */
 export interface JournalEntry {
   id: string
   /** ISO timestamp. */
   at: string
-  kind: 'move' | 'label' | 'undo'
+  kind: 'move' | 'label' | 'undo' | 'edit'
   /** Image name (DB key). */
   name: string
   /** For 'move': split before and after. */
@@ -152,7 +169,13 @@ export interface JournalEntry {
   to?: Split
   /** For 'move': every file actually moved, absolute paths, in order. */
   files?: Array<{ from: string; to: string }>
-  /** For 'label': the label file, its text before the edit (null = did not exist) and after. */
+  /** For 'edit': what was applied, the image size before it, and where the original bytes are. */
+  edit?: ImageEdit
+  size?: { width: number; height: number }
+  backupPath?: string
+  /** For 'edit': sha256 (hex) of the bytes written, so undo only restores over our own result. */
+  writtenSha?: string
+  /** For 'label' (and 'edit', whose boxes move with the image): the label file, its text before (null = did not exist) and after. */
   labelPath?: string
   before?: string | null
   after?: string

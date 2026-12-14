@@ -56,14 +56,15 @@ export async function readTextIfExists(path: string): Promise<string | null> {
   }
 }
 
-/** Writes `text` next to `path` and renames it over `path`, fsyncing first. mkdir -p the folder. */
-export async function atomicWriteFile(path: string, text: string): Promise<void> {
+/** Writes `text` (UTF-8) or raw bytes next to `path` and renames it over `path`, fsyncing first. mkdir -p the folder. */
+export async function atomicWriteFile(path: string, text: string | Buffer): Promise<void> {
   const dir = dirname(path)
   await mkdir(dir, { recursive: true })
   const temp = join(dir, `.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`)
   const handle = await open(temp, 'w')
   try {
-    await handle.writeFile(text, 'utf8')
+    if (typeof text === 'string') await handle.writeFile(text, 'utf8')
+    else await handle.writeFile(text)
     await handle.sync()
   } catch (error) {
     await handle.close()

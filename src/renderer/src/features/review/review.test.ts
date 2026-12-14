@@ -9,7 +9,7 @@ import {
   selectCurrentRow, selectCustomExpr, selectFilteredRows, selectStats, selectVisibleRows
 } from './selectors'
 import { buildSession, startSessionSaver } from './sessionSaver'
-import { moveCurrent, moveNamed, restoreSession, saveAndMove, saveLabel, undoLast } from './thunks'
+import { editImageOf, moveCurrent, moveNamed, restoreSession, saveAndMove, saveLabel, undoLast } from './thunks'
 
 function loaded() {
   const store = createAppStore()
@@ -143,6 +143,50 @@ describe('thunks', () => {
     expect(api().moveImage).toHaveBeenCalledWith({ name: 'b.jpg', to: 'test' })
     expect(selectCurrentRow(store.getState())?.name).toBe('a.jpg')
     expect(names(store)).toEqual(['a.jpg', 'd.jpg'])
+  })
+  describe('editImageOf', () => {
+    const CROP = { crop: { x: 1, y: 2, w: 30, h: 40 }, bright: null, contrast: null, transpose: null }
+
+    it('saves the changed boxes first, then edits the image; the dialog stays open', async () => {
+      const store = loaded()
+      store.dispatch(editOpened())
+      const boxes = [gt('n1', 2, 0.4)]
+      api().saveLabel.mockResolvedValue(record('a.jpg', 'pending', boxes, [], 1))
+      api().editImage.mockResolvedValue(record('a.jpg', 'pending', [gt('n1', 2, 0.6)], [], 2))
+      expect(await store.dispatch(editImageOf('a.jpg', boxes, CROP))).toBe(true)
+      expect(api().saveLabel).toHaveBeenCalledWith({ name: 'a.jpg', gt: boxes })
+      expect(api().editImage).toHaveBeenCalledWith({ name: 'a.jpg', edit: CROP })
+      expect(api().saveLabel.mock.invocationCallOrder[0]).toBeLessThan(api().editImage.mock.invocationCallOrder[0] ?? 0)
+      const rec = store.getState().dataset.records['a.jpg']
+      expect(rec?.version).toBe(2)
+      expect(rec?.gt[0]?.x).toBe(0.6)
+      expect(store.getState().review.editOpen).toBe(true)
+      expect(store.getState().notifications.queue).toHaveLength(0)
+    })
+    it('does not save the label when the boxes are unchanged', async () => {
+      const store = loaded()
+      api().editImage.mockResolvedValue(record('a.jpg', 'pending', [], [], 1))
+      expect(await store.dispatch(editImageOf('a.jpg', null, CROP))).toBe(true)
+      expect(api().saveLabel).not.toHaveBeenCalled()
+      expect(api().editImage).toHaveBeenCalledTimes(1)
+      expect(store.getState().dataset.records['a.jpg']?.version).toBe(1)
+    })
+    it('toasts and returns false when the edit fails; the dialog stays open', async () => {
+      const store = loaded()
+      store.dispatch(editOpened())
+      api().editImage.mockRejectedValue(new Error('The crop rectangle is outside the image.'))
+      expect(await store.dispatch(editImageOf('a.jpg', null, CROP))).toBe(false)
+      expect(store.getState().notifications.queue[0]?.message).toContain('outside the image')
+      expect(store.getState().dataset.records['a.jpg']?.version).toBe(0)
+      expect(store.getState().review.editOpen).toBe(true)
+    })
+    it('does not edit the image when saving the label fails', async () => {
+      const store = loaded()
+      api().saveLabel.mockRejectedValue(new Error('disk full'))
+      expect(await store.dispatch(editImageOf('a.jpg', [gt('n1', 2, 0.4)], CROP))).toBe(false)
+      expect(api().editImage).not.toHaveBeenCalled()
+      expect(store.getState().notifications.queue[0]?.message).toContain('disk full')
+    })
   })
   it('says so when there is nothing to undo', async () => {
     const store = loaded()

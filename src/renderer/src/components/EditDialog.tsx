@@ -6,10 +6,11 @@ import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
-import type { ClassInfo, ImageRecord, PredBox } from '@shared/domain'
+import type { ClassInfo, ImageEdit, ImageRecord, PredBox } from '@shared/domain'
 import { toImageUrl } from '@shared/imageUrl'
 import { collidingClassKeys } from '../features/review/keys'
 import BoxStage from './BoxStage'
+import CropDialog from './CropDialog'
 import ZoomClassPanel from './ZoomClassPanel'
 import {
   applyClass, clampZoom, copyPrediction, deleteBoxes, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty,
@@ -54,13 +55,18 @@ export interface EditDialogProps {
   onSave: (boxes: EditState['boxes']) => unknown
   /** Save (`boxes`, or null when unchanged) and move the image: A = train, Ctrl+D = test. */
   onSaveAndMove: (boxes: EditState['boxes'] | null, to: 'train' | 'test' | 'validation') => unknown
+  /** Crop / adjust / rotate the image in place (`boxes`: the current boxes when changed, else null). */
+  onEditImage: (boxes: EditState['boxes'] | null, edit: ImageEdit) => unknown
   onCancel: () => void
 }
 
-export default function EditDialog({ record, classes, onSave, onSaveAndMove, onCancel }: EditDialogProps) {
+export default function EditDialog({ record, classes, onSave, onSaveAndMove, onEditImage, onCancel }: EditDialogProps) {
   const [state, dispatch] = useReducer(reducer, record.gt, initEdit)
   const { ref, size } = useElementSize<HTMLDivElement>()
-  const { image } = useLoadedImage(record.imagePath === null ? null : toImageUrl(record.imagePath, record.version))
+  const imageUrl = record.imagePath === null ? null : toImageUrl(record.imagePath, record.version)
+  const { image } = useLoadedImage(imageUrl)
+  /** The crop dialog is open over this one: this dialog ignores keys meanwhile. */
+  const [cropOpen, setCropOpen] = useState(false)
   const nameOf = (id: number): string => classes.find((c) => c.id === id)?.name ?? `#${String(id)}`
   const classByKey = useMemo(
     () => new Map(classes.flatMap((c) => (c.key === undefined ? [] : [[c.key.toUpperCase(), c.id] as const]))),
@@ -82,6 +88,14 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
   }
   const save = (): void => submit(() => onSave(state.boxes))
   const saveMove = (to: 'train' | 'test' | 'validation'): void => submit(() => onSaveAndMove(dirty ? state.boxes : null, to))
+  const canCrop = imageUrl !== null && image !== null && image.naturalWidth > 0
+  const openCrop = (): void => {
+    if (canCrop && !submitting.current) setCropOpen(true)
+  }
+  const applyEdit = (edit: ImageEdit): void => {
+    setCropOpen(false)
+    submit(() => onEditImage(dirty ? state.boxes : null, edit))
+  }
 
   // Zoom: the view is the fitted image times `zoom`, inside a scroll box. The fit is measured on the
   // outer box, which never shows scrollbars, so zoom 1 always fits without scrolling.
@@ -154,6 +168,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
+      if (cropOpen) return
       const target = e.target as HTMLInputElement | null
       // Text fields keep their keys; the zoom slider's range input does not.
       if (target?.tagName === 'TEXTAREA' || (target?.tagName === 'INPUT' && target.type !== 'range')) return
@@ -162,8 +177,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
       e.preventDefault()
       e.stopPropagation()
       // holding a key must not save/move more than once
-      if (e.repeat && (action.kind === 'save' || action.kind === 'saveMove')) return
-      if (action.kind === 'class') dispatch({ t: 'class', classId: action.classId })
+      if (e.repeat && (action.kind === 'save' || action.kind === 'saveMove' || action.kind === 'crop')) return
+      if (action.kind === 'crop') openCrop()
+      else if (action.kind === 'class') dispatch({ t: 'class', classId: action.classId })
       else if (action.kind === 'delete') dispatch({ t: 'delete' })
       else if (action.kind === 'zoom') changeZoom(stepZoom(zoomNow.current, action.dir, maxZoom))
       else if (action.kind === 'saveMove') saveMove(action.to)
@@ -206,6 +222,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
           <Button variant="outlined" onClick={() => saveMove('train')}>Save + train (A)</Button>
           <Button variant="outlined" onClick={() => saveMove('test')}>Save + test (Ctrl+D)</Button>
           <Button variant="outlined" onClick={() => saveMove('validation')}>Save + validation (Ctrl+V)</Button>
+          <Button variant="outlined" onClick={openCrop} disabled={!canCrop}>Crop (Ctrl+X)</Button>
           <Button onClick={onCancel}>Cancel (Esc)</Button>
         </Box>
         {trainKeyClass !== undefined && (
@@ -298,6 +315,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
         <Typography variant="caption" color="text.secondary">
           Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel zooms at the mouse;
           Ctrl +/− zooms on the selected box. Shift + drag moves the image. Shift+click a model box copies it into the label. In the panel: click picks, Shift+click deletes.
+          Ctrl+X crops / adjusts / rotates the image (the boxes follow the crop).
         </Typography>
         <Box data-testid="edit-class-row" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
           {classes.map((c) => (
@@ -327,6 +345,15 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onC
           />
         </Box>
       </Box>
+      {canCrop && (
+        <CropDialog
+          open={cropOpen}
+          image={{ url: imageUrl, width: image.naturalWidth, height: image.naturalHeight }}
+          title={record.name}
+          onAccept={applyEdit}
+          onCancel={() => setCropOpen(false)}
+        />
+      )}
     </Dialog>
   )
 }

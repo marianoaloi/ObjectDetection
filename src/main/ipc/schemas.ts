@@ -29,5 +29,23 @@ export const saveLabelSchema = z.tuple([
       .max(500)
   })
 ])
+const pixel = z.number().int().min(0).max(1_000_000)
+export const editImageSchema = z.tuple([
+  z.object({
+    name: imageNameSchema,
+    edit: z.object({
+      crop: z.object({ x: pixel, y: pixel, w: pixel.min(1), h: pixel.min(1) }).nullable(),
+      bright: z.number().finite().min(-1).max(1).nullable(),
+      contrast: z.number().finite().min(-4).max(4).nullable(),
+      transpose: z
+        .number()
+        .int()
+        .min(-180)
+        .max(180)
+        .refine((n) => n % 45 === 0, { message: 'must be a multiple of 45' })
+        .nullable()
+    })
+  })
+])
 export const noArgsSchema = z.tuple([])
 export const saveSessionSchema = z.tuple([sessionSchema])

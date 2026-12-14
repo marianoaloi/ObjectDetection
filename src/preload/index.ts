@@ -21,6 +21,7 @@ const api: ObjDetApi = {
   openDataset: (request) => call(IPC_CHANNELS.openDataset, request),
   moveImage: (request) => call(IPC_CHANNELS.moveImage, request),
   saveLabel: (request) => call(IPC_CHANNELS.saveLabel, request),
+  editImage: (request) => call(IPC_CHANNELS.editImage, request),
   undo: () => call(IPC_CHANNELS.undo),
   journal: () => call(IPC_CHANNELS.journal),
   loadSession: () => call(IPC_CHANNELS.loadSession),

@@ -11,7 +11,8 @@ import type {
   JournalEntry,
   SessionState,
   Split,
-  GtBox
+  GtBox,
+  ImageEdit
 } from './domain'
 
 export interface FileFilter {
@@ -43,6 +44,13 @@ export interface SaveLabelRequest {
   gt: GtBox[]
 }
 
+export interface EditImageRequest {
+  /** Image name (DB key); the image is edited where it is now (any split). */
+  name: string
+  /** Must not be neutral. */
+  edit: ImageEdit
+}
+
 export interface UndoResult {
   /** The entry that was reverted, or null when there was nothing to undo. */
   undone: JournalEntry | null
@@ -61,7 +69,12 @@ export interface ObjDetApi {
   moveImage(request: MoveRequest): Promise<ImageRecord>
   /** Rewrites the image's label file atomically (journaled: the old text is kept for undo). */
   saveLabel(request: SaveLabelRequest): Promise<ImageRecord>
-  /** Reverts the latest not-yet-undone move or label edit of the open dataset. */
+  /**
+   * Crops / adjusts / rotates the image IN PLACE (original bytes kept in <root>/tmp/bkp, journaled
+   * as 'edit'), and re-fits its label boxes; the returned record also has the predictions re-fitted.
+   */
+  editImage(request: EditImageRequest): Promise<ImageRecord>
+  /** Reverts the latest not-yet-undone move, label edit or image edit of the open dataset. */
   undo(): Promise<UndoResult>
   /** The journal of the open dataset, oldest first. */
   journal(): Promise<JournalEntry[]>
@@ -76,6 +89,7 @@ export const IPC_CHANNELS = {
   openDataset: 'objdet:openDataset',
   moveImage: 'objdet:moveImage',
   saveLabel: 'objdet:saveLabel',
+  editImage: 'objdet:editImage',
   undo: 'objdet:undo',
   journal: 'objdet:journal',
   loadSession: 'objdet:loadSession',

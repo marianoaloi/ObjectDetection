@@ -157,6 +157,8 @@ export type DialogKeyAction =
   | { kind: 'zoom'; dir: 1 | -1 | 0 }
   /** Save the label (if changed), close, and move the image. */
   | { kind: 'saveMove'; to: 'train' | 'test' | 'validation' }
+  /** Open the crop / adjust / rotate dialog. */
+  | { kind: 'crop' }
 
 /** In the dialog A saves + sends to train; it wins over a class that also uses A. */
 export const SAVE_TRAIN_KEY = 'A'
@@ -166,6 +168,7 @@ function ctrlKeyAction(key: string): DialogKeyAction | null {
     case 's': return { kind: 'save' }
     case 'd': return { kind: 'saveMove', to: 'test' }
     case 'v': return { kind: 'saveMove', to: 'validation' }
+    case 'x': return { kind: 'crop' }
     case '+':
     case '=': return { kind: 'zoom', dir: 1 }
     case '-':

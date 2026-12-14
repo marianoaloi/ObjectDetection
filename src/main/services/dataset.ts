@@ -1,11 +1,13 @@
 /** Scans the dataset root across splits and builds one ImageRecord per DB image. */
 import { readdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
+import { applyEdits, type Size } from '../../shared/core/imageEdit'
 import {
   IMAGE_EXTENSIONS,
   SPLITS,
   SPLIT_DIRS,
   type ClassSet,
+  type ImageEdit,
   type ImageRecord,
   type PredBox,
   type Split
@@ -55,7 +57,8 @@ export interface BuiltRecords {
 export async function buildRecords(
   root: string,
   dbNames: readonly string[],
-  preds: ReadonlyMap<string, PredBox[]>
+  preds: ReadonlyMap<string, PredBox[]>,
+  edits: ReadonlyMap<string, EditStep[]> = new Map()
 ): Promise<BuiltRecords> {
   const warnings: string[] = []
   const located = await locateImages(root, warnings)
@@ -68,7 +71,7 @@ export async function buildRecords(
   const records: ImageRecord[] = []
   let skipped = 0
   for (let i = 0; i < names.length; i += READ_BATCH) {
-    const batch = await Promise.all(names.slice(i, i + READ_BATCH).map((n) => makeRecord(root, n, located.get(n), preds.get(n) ?? [])))
+    const batch = await Promise.all(names.slice(i, i + READ_BATCH).map((n) => makeRecord(root, n, located.get(n), fitPreds(preds.get(n) ?? [], edits.get(n)))))
     for (const item of batch) {
       records.push(item.record)
       skipped += item.skipped
@@ -76,6 +79,13 @@ export async function buildRecords(
   }
   if (skipped > 0) warnings.push(`${skipped} unreadable label line(s) were skipped.`)
   return { records, warnings }
+}
+
+export type EditStep = { edit: ImageEdit; size: Size }
+
+/** Predictions are normalized to the ORIGINAL image: re-fit them over the image's active edits. */
+export function fitPreds(preds: PredBox[], steps: readonly EditStep[] | undefined): PredBox[] {
+  return steps && steps.length > 0 ? applyEdits(preds, steps) : preds
 }
 
 async function makeRecord(
