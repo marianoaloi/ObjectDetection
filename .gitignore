@@ -13,3 +13,6 @@ coverage/
 .claude-flow/**
 .claude/**
 .swarm/**
+agentdb.rvf
+agentdb.rvf.lock
+ruvector.db

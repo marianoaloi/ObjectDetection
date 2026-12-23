@@ -165,6 +165,28 @@ class LoadingImage {
   }
 }
 
+describe('EditDialog class map', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('Ctrl+H and the button hide and show the class map, and the choice is kept for the next image', async () => {
+    setup()
+    await screen.findByText(/a\.jpg\s+\[pending\]/)
+    shiftClickImage()
+    expect(await screen.findByTestId('edit-class-panel')).toBeInTheDocument()
+    await userEvent.keyboard('{Control>}h{/Control}')
+    expect(screen.queryByTestId('edit-class-panel')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show class map (Ctrl+H)' }))
+    expect(screen.getByTestId('edit-class-panel')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hide class map (Ctrl+H)' }))
+    expect(screen.queryByTestId('edit-class-panel')).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
+    shiftClickImage()
+    await screen.findByText(/Edit label: a\.jpg/)
+    expect(screen.queryByTestId('edit-class-panel')).not.toBeInTheDocument()
+  })
+})
+
 describe('EditDialog crop', () => {
   beforeEach(() => {
     vi.stubGlobal('Image', LoadingImage)

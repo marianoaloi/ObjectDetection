@@ -85,6 +85,13 @@ describe('edit model', () => {
     expect(dialogKeyAction({ key: 'x', ...e, metaKey: true }, map)).toEqual({ kind: 'crop' })
     expect(dialogKeyAction({ key: 'x', ...e }, map)).toEqual({ kind: 'class', classId: 1 })
   })
+  it('maps Ctrl+H to hiding / showing the class map; plain H stays a class key', () => {
+    const e = { ctrlKey: false, metaKey: false, altKey: false }
+    const map = new Map([['H', 2]])
+    expect(dialogKeyAction({ key: 'h', ...e, ctrlKey: true }, map)).toEqual({ kind: 'toggleMap' })
+    expect(dialogKeyAction({ key: 'H', ...e, ctrlKey: true }, map)).toEqual({ kind: 'toggleMap' })
+    expect(dialogKeyAction({ key: 'h', ...e }, map)).toEqual({ kind: 'class', classId: 2 })
+  })
 })
 
 describe('edit zoom', () => {

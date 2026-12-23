@@ -60,6 +60,23 @@ export interface EditDialogProps {
   onCancel: () => void
 }
 
+/** The class map's hidden / shown choice is kept across images and restarts. */
+const MAP_HIDDEN_KEY = 'objdet.editClassMapHidden'
+function readMapHidden(): boolean {
+  try {
+    return window.localStorage.getItem(MAP_HIDDEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+function writeMapHidden(hidden: boolean): void {
+  try {
+    window.localStorage.setItem(MAP_HIDDEN_KEY, hidden ? '1' : '0')
+  } catch {
+    // not saved: the choice still applies to this dialog
+  }
+}
+
 export default function EditDialog({ record, classes, onSave, onSaveAndMove, onEditImage, onCancel }: EditDialogProps) {
   const [state, dispatch] = useReducer(reducer, record.gt, initEdit)
   const { ref, size } = useElementSize<HTMLDivElement>()
@@ -109,6 +126,15 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
   const stageBox = useRef<HTMLDivElement | null>(null)
   const [panning, setPanning] = useState(false)
   /** Class panel hover: these boxes are drawn highlighted. */
+  const [mapHidden, setMapHidden] = useState(readMapHidden)
+  const toggleMap = (): void => {
+    setHoverClass(null)
+    setHoverBox(null)
+    setMapHidden((hidden) => {
+      writeMapHidden(!hidden)
+      return !hidden
+    })
+  }
   const [hoverClass, setHoverClass] = useState<number | null>(null)
   const [hoverBox, setHoverBox] = useState<string | null>(null)
   /** Latest zoom asked for, so wheel events that arrive before a re-render build on each other. */
@@ -172,13 +198,21 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
       const target = e.target as HTMLInputElement | null
       // Text fields keep their keys; the zoom slider's range input does not.
       if (target?.tagName === 'TEXTAREA' || (target?.tagName === 'INPUT' && target.type !== 'range')) return
+      // Esc cancels even when a clicked button gave the focus back to the page (outside the dialog).
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        onCancel()
+        return
+      }
       const action = dialogKeyAction(e, classByKey)
       if (action === null) return
       e.preventDefault()
       e.stopPropagation()
       // holding a key must not save/move more than once
-      if (e.repeat && (action.kind === 'save' || action.kind === 'saveMove' || action.kind === 'crop')) return
+      if (e.repeat && (action.kind === 'save' || action.kind === 'saveMove' || action.kind === 'crop' || action.kind === 'toggleMap')) return
       if (action.kind === 'crop') openCrop()
+      else if (action.kind === 'toggleMap') toggleMap()
       else if (action.kind === 'class') dispatch({ t: 'class', classId: action.classId })
       else if (action.kind === 'delete') dispatch({ t: 'delete' })
       else if (action.kind === 'zoom') changeZoom(stepZoom(zoomNow.current, action.dir, maxZoom))
@@ -289,7 +323,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
                 </Box>
               )}
             </Box>
-            <ZoomClassPanel
+            {!mapHidden && <ZoomClassPanel
               boxes={state.boxes}
               classes={classes}
               boxColor={GT_COLOR}
@@ -309,13 +343,13 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
                   dispatch({ t: 'deleteIds', ids: [box.id] })
                 } else dispatch({ t: 'select', id: box.id })
               }}
-            />
+            />}
           </Box>
         </Box>
         <Typography variant="caption" color="text.secondary">
           Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel zooms at the mouse;
           Ctrl +/− zooms on the selected box. Shift + drag moves the image. Shift+click a model box copies it into the label. In the panel: click picks, Shift+click deletes.
-          Ctrl+X crops / adjusts / rotates the image (the boxes follow the crop).
+          Ctrl+X crops / adjusts / rotates the image (the boxes follow the crop). Ctrl+H hides / shows the class map.
         </Typography>
         <Box data-testid="edit-class-row" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
           {classes.map((c) => (
@@ -327,6 +361,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
           <Button size="small" color="error" onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'delete' }) }}
             disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
           <Box sx={{ flex: 1 }} />
+          <Button size="small" onClick={(e) => { e.currentTarget.blur(); toggleMap() }}>
+            {mapHidden ? 'Show class map' : 'Hide class map'} (Ctrl+H)
+          </Button>
           <Typography variant="caption" data-testid="zoom-label" sx={{ whiteSpace: 'nowrap' }}>
             Zoom {Math.round(zoom * 100)}% (Ctrl 0 fits)
           </Typography>

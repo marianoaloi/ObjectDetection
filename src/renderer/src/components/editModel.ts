@@ -159,6 +159,8 @@ export type DialogKeyAction =
   | { kind: 'saveMove'; to: 'train' | 'test' | 'validation' }
   /** Open the crop / adjust / rotate dialog. */
   | { kind: 'crop' }
+  /** Hide / show the class map over the image. */
+  | { kind: 'toggleMap' }
 
 /** In the dialog A saves + sends to train; it wins over a class that also uses A. */
 export const SAVE_TRAIN_KEY = 'A'
@@ -169,6 +171,7 @@ function ctrlKeyAction(key: string): DialogKeyAction | null {
     case 'd': return { kind: 'saveMove', to: 'test' }
     case 'v': return { kind: 'saveMove', to: 'validation' }
     case 'x': return { kind: 'crop' }
+    case 'h': return { kind: 'toggleMap' }
     case '+':
     case '=': return { kind: 'zoom', dir: 1 }
     case '-':
