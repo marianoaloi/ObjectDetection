@@ -58,10 +58,16 @@ export default function ReviewScreen() {
       {status === 'idle' && <Hint>Use the menu to open a dataset folder (the one with compare_results.db) or to create a database.</Hint>}
       {classSet !== null && (
         <>
-          {review.showStats && <StatsPanel />}
-          <FilterBar />
+          {review.showStats && (
+            <>
+              <StatsPanel />
+              <FilterBar />
+            </>
+          )}
           <PanelStrip>
-            {rows.length === 0 && <Hint>No images match the filters.</Hint>}
+            {rows.length === 0 && (
+              <Hint>No images match the filters.{review.showStats ? '' : ' Use Menu > Show analysis and filters to change them.'}</Hint>
+            )}
             {rows.map((row, i) => (
               <ImagePanel
                 key={row.name}

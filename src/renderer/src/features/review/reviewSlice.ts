@@ -11,7 +11,7 @@ export interface ReviewState {
   showGt: boolean
   showPred: boolean
   editOpen: boolean
-  /** The per-class analysis above the filters; hidden to give the images more room. */
+  /** The per-class analysis and the filter bar; hidden (the filters stay active) to give the images more room. */
   showStats: boolean
   /** Pending moves/saves in flight, to show progress. */
   busy: number

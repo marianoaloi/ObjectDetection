@@ -55,7 +55,8 @@ export default function MainMenu({ onCreateDatabase }: { onCreateDatabase: () =>
         {item('Load config…', 'Load the keyboard shortcut of each class from a config.config file (open a dataset first)',
           <KeyboardIcon fontSize="small" />, () => void dispatch(chooseClassFile('config')), noDataset)}
         <Divider />
-        {item(showStats ? 'Hide analysis' : 'Show analysis', 'Show or hide the per-class statistics and the confused pairs',
+        {item(showStats ? 'Hide analysis and filters' : 'Show analysis and filters',
+          'Show or hide the statistics and the filter bar; the filters stay active while hidden',
           showStats ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />, () => dispatch(statsToggled()), !hasClasses)}
       </Menu>
     </>
