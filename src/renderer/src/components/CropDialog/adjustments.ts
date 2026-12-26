@@ -58,10 +58,11 @@ export function buildImageEdit(crop: Rect | null, sliders: SliderValues, paint: 
 /**
  * Preview colour model: contrast pivots around mid-grey like ffmpeg `eq`, brightness adds
  * `1.164 * brightness`. `bright` is -1..1 (slider / 255), `contrast` is -4..4 (1 neutral).
+ * Fractions are cut, not rounded, as sharp does when the edit is written.
  */
 export function adjustChannel(value: number, bright: number, contrast: number): number {
-  const out = (value - 128) * contrast + 128 + BRIGHTNESS_GAIN * bright * 255
-  return clamp(Math.round(out), 0, 255)
+  const out = value * contrast + 128 * (1 - contrast) + BRIGHTNESS_GAIN * bright * 255
+  return clamp(Math.trunc(Math.fround(out)), 0, 255)
 }
 
 /** 256-entry lookup table for `adjustChannel`. */

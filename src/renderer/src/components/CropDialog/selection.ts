@@ -1,5 +1,5 @@
 /**
- * Rubber-band state machine of the CropDialog, in DISPLAYED image pixels. Pure, so the pointer
+ * Rubber-band state machine of the CropDialog, in image pixels. Pure, so the pointer
  * rules are testable without Konva.
  *
  * - press on empty space (or outside the band): start a new band; a click without a drag hides it;

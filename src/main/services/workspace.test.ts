@@ -40,6 +40,17 @@ describe('openDataset', () => {
     expect(snap.classSet.classes.map((c) => c.name)).toEqual(['peito', 'buceta', 'cu'])
   })
 
+  it('never repeats a record version when opened again, so the page cannot show a cached old image', async () => {
+    const seen = [0]
+    for (let n = 0; n < 2; n += 1) {
+      seen.push((await ws.saveLabel({ name: 'a.jpg', gt: [{ id: 'g', classId: n, x: 0.5, y: 0.5, w: 0.1, h: 0.1 }] })).version)
+      const snap = await ws.openDataset({ root })
+      expect(new Set(snap.images.map((i) => i.version)).size).toBe(1)
+      seen.push(snap.images[0].version)
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4])
+  })
+
   it('refuses a root that was not approved', async () => {
     const other = makeDatasetRoot()
     await expect(new Workspace(approvals).openDataset({ root: other })).rejects.toThrow(/not chosen in a file picker/)

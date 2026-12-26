@@ -1,12 +1,12 @@
 /**
  * The picture, its preview adjustments and the rubber band, drawn with react-konva. Pointer input
  * is captured on the wrapper `div` (pointer capture keeps a drag alive outside the picture) and
- * reported in DISPLAYED image pixels; the state machine lives in `selection.ts`.
+ * reported in pixels of the previewed image; the state machine lives in `selection.ts`.
  */
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { PaintStroke } from '@shared/domain'
 import { Circle, Group, Image as KonvaImage, Layer, Line, Rect, Stage } from 'react-konva'
-import { displayedSize, type FloatRect, type Point } from './cropMath'
+import type { FloatRect, Point } from './cropMath'
 import { StageRoot } from './CropStage.styled'
 import type { Size } from './geometry'
 import { renderAdjusted, type AdjustParams } from './previewCanvas'
@@ -20,7 +20,7 @@ export interface CropStageProps {
   adjust: AdjustParams
   /** View pixels per image pixel. */
   scale: number
-  /** Selection in displayed image pixels. */
+  /** Selection in image pixels. */
   selection: FloatRect | null
   /** White paint, in source pixels. */
   strokes: readonly PaintStroke[]
@@ -82,10 +82,16 @@ function Overlay({ rect, scale, view }: { rect: FloatRect; scale: number; view: 
   )
 }
 
-/** The strokes, inside the group that turns with the picture (its origin is the picture centre). */
+/** The strokes, inside the group that turns with the picture (its origin is the picture centre), cut at the picture's edges as when saved. */
 function Paint({ strokes, source, scale }: { strokes: readonly PaintStroke[]; source: Size; scale: number }) {
   return (
-    <Group x={(-source.width * scale) / 2} y={(-source.height * scale) / 2} scaleX={scale} scaleY={scale}>
+    <Group
+      x={(-source.width * scale) / 2}
+      y={(-source.height * scale) / 2}
+      scaleX={scale}
+      scaleY={scale}
+      clip={{ x: 0, y: 0, width: source.width, height: source.height }}
+    >
       {strokes.map(({ size, points }, i) =>
         points.length === 2 ? (
           <Circle key={i} x={points[0]} y={points[1]} radius={size / 2} fill="#ffffff" />
@@ -109,12 +115,11 @@ function BrushRing({ at, radius }: { at: Point; radius: number }) {
 export default function CropStage(props: CropStageProps) {
   const { image, source, rotation, adjust, scale, selection, strokes, brush, onPress, onMove, onRelease } = props
   const wrapper = useRef<HTMLDivElement>(null)
-  /** Mouse position in displayed image pixels, for the brush ring. */
+  /** Mouse position in pixels of the previewed image, for the brush ring. */
   const [hover, setHover] = useState<Point | null>(null)
-  const display = displayedSize(source, rotation)
   const view: Size = {
-    width: Math.max(1, Math.round(display.width * scale)),
-    height: Math.max(1, Math.round(display.height * scale))
+    width: Math.max(1, Math.round(source.width * scale)),
+    height: Math.max(1, Math.round(source.height * scale))
   }
   const preview = usePreviewCanvas(image, source, scale, adjust)
 

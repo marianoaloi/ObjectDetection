@@ -10,7 +10,7 @@ import DialogActions from '@mui/material/DialogActions'
 import type { ImageEdit } from '@shared/domain'
 import { useElementSize, useLoadedImage } from '../hooks'
 import { buildImageEdit, NEUTRAL_BRIGHTNESS, NEUTRAL_CONTRAST, NEUTRAL_ROTATION, NEUTRAL_SLIDERS, type SliderValues } from './adjustments'
-import { displayedSize, displayedToSource, fitScale, sourceToDisplayed, viewToImageRect, type FloatRect } from './cropMath'
+import { fitScale, viewToImageRect } from './cropMath'
 import { DialogLayout, Note, PictureArea, Spacer, Title } from './CropDialog.styled'
 import CropSliders from './CropSliders'
 import CropStage from './CropStage'
@@ -52,27 +52,12 @@ interface CropState {
 
 const SEED: CropState = { sliders: NEUTRAL_SLIDERS, selection: EMPTY_SELECTION, tool: 'crop', brush: null, paint: EMPTY_PAINT }
 
-/** Keeps the band on the same part of the picture when the preview rotation changes. */
-function remapSelection(rect: FloatRect | null, source: Size, from: number, to: number): FloatRect | null {
-  if (rect === null) return null
-  return sourceToDisplayed(displayedToSource(rect, source, from), source, to)
-}
-
-function useCropState(open: boolean, url: string, source: Size) {
+function useCropState(open: boolean, url: string) {
   const [state, setState] = useState<CropState>(SEED)
   useEffect(() => {
     if (open) setState(SEED)
   }, [open, url])
-  const setSliders = useCallback(
-    (next: SliderValues) => {
-      setState((cur) => ({
-        ...cur,
-        sliders: next,
-        selection: { ...cur.selection, rect: remapSelection(cur.selection.rect, source, cur.sliders.rotation, next.rotation) }
-      }))
-    },
-    [source]
-  )
+  const setSliders = useCallback((sliders: SliderValues) => setState((cur) => ({ ...cur, sliders })), [])
   const setSelection = useCallback((fn: (m: SelectionModel) => SelectionModel) => {
     setState((cur) => ({ ...cur, selection: fn(cur.selection) }))
   }, [])
@@ -106,15 +91,14 @@ function useCropKeys(open: boolean, accept: () => void, cancel: () => void, undo
 
 export default function CropDialog({ open, image, title, onAccept, onCancel }: CropDialogProps) {
   const source: Size = useMemo(() => ({ width: image.width, height: image.height }), [image.width, image.height])
-  const { state, setSliders, setSelection, setPaint, setTool, setBrush } = useCropState(open, image.url, source)
+  const { state, setSliders, setSelection, setPaint, setTool, setBrush } = useCropState(open, image.url)
   const { ref: areaRef, size: measured } = useElementSize<HTMLDivElement>()
   const loaded = useLoadedImage(open ? image.url : null)
   const { sliders, selection, tool, paint } = state
   const painting = tool === 'paint'
   const brush = state.brush ?? defaultBrush(source)
-  const display = displayedSize(source, sliders.rotation)
   const box = measured ?? FALLBACK_BOX
-  const scale = fitScale(display, { width: box.width - 16, height: box.height - 16 })
+  const scale = fitScale(source, { width: box.width - 16, height: box.height - 16 })
   // What the preview shows is what gets written: with a crop no slider is applied (the paint is), so a
   // rectangle can be drawn only while the sliders are neutral, and the sliders are off while one exists.
   const slidersNeutral =
@@ -123,11 +107,11 @@ export default function CropDialog({ open, image, title, onAccept, onCancel }: C
 
   const accept = useCallback(() => {
     const rect = selection.rect
-    const crop = rect === null ? null : clampRect(displayedToSource(viewToImageRect(rect, 1, display), source, sliders.rotation), source)
+    const crop = rect === null ? null : clampRect(viewToImageRect(rect, 1, source), source)
     const edit = buildImageEdit(crop, sliders, paint.strokes)
     if (isNeutralEdit(edit)) onCancel()
     else onAccept(edit)
-  }, [selection.rect, display, source, sliders, paint.strokes, onAccept, onCancel])
+  }, [selection.rect, source, sliders, paint.strokes, onAccept, onCancel])
   const undoStroke = useCallback(() => setPaint(undoPaint), [setPaint])
   useCropKeys(open, accept, onCancel, undoStroke)
 
@@ -165,7 +149,7 @@ export default function CropDialog({ open, image, title, onAccept, onCancel }: C
             onMove={(p) => {
               // One screen pixel is the finest step worth keeping.
               if (painting) setPaint((m) => movePaint(m, displayedToSourcePoint(p, source, sliders.rotation), 1 / scale))
-              else setSelection((m) => moveSelection(m, p, scale, display))
+              else setSelection((m) => moveSelection(m, p, scale, source))
             }}
             onRelease={() => {
               setPaint(releasePaint)
@@ -179,7 +163,7 @@ export default function CropDialog({ open, image, title, onAccept, onCancel }: C
         <Note variant="caption" color="text.secondary">
           Either crop OR adjust, one at a time. Crop: drag a rectangle (corners resize); Clear selection to use the
           sliders again. Adjust: brightness, contrast and rotation apply to the whole image (the rotation keeps the
-          size); double-click a slider to reset it, and reset all three to draw a rectangle.
+          size, so what turns out of the picture is cut); double-click a slider to reset it, and reset all three to draw a rectangle.
           Paint white: drag over a detail the training must ignore; it is saved with the crop or the adjustments, and
           the label boxes stay as they are.
         </Note>

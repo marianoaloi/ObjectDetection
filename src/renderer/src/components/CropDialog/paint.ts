@@ -3,7 +3,7 @@
  * when the preview rotation or the window size changes. Pure, no DOM.
  */
 import type { PaintStroke } from '@shared/domain'
-import { displayedSize, type Point } from './cropMath'
+import type { Point } from './cropMath'
 import type { Size } from './geometry'
 
 export const BRUSH_MIN = 1
@@ -25,12 +25,11 @@ export function defaultBrush(source: Size): number {
   return Math.max(4, Math.round(Math.min(source.width, source.height) / 25))
 }
 
-/** A point of the rotated preview back to the source: the preview turns about the picture centre. */
+/** A point of the rotated preview back to the source: the picture turns about its centre in a canvas of the same size. */
 export function displayedToSourcePoint(p: Point, source: Size, rotationCw: number): Point {
-  const display = displayedSize(source, rotationCw)
   const rad = (rotationCw * Math.PI) / 180
-  const dx = p.x - display.width / 2
-  const dy = p.y - display.height / 2
+  const dx = p.x - source.width / 2
+  const dy = p.y - source.height / 2
   return {
     x: source.width / 2 + dx * Math.cos(rad) + dy * Math.sin(rad),
     y: source.height / 2 - dx * Math.sin(rad) + dy * Math.cos(rad)

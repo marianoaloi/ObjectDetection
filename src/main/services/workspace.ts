@@ -35,6 +35,8 @@ interface Open {
 
 export class Workspace {
   private open: Open | null = null
+  /** Highest record version handed out: opening again starts above it, so an image URL never repeats (the page caches by URL). */
+  private lastVersion = -1
   private tail: Promise<unknown> = Promise.resolve()
 
   /** Serial queue: each mutation starts after the previous one settled; failures do not break the chain. */
@@ -69,6 +71,7 @@ export class Workspace {
 
   private store(record: ImageRecord): ImageRecord {
     this.require().records.set(record.name, record)
+    this.lastVersion = Math.max(this.lastVersion, record.version)
     return record
   }
 
@@ -118,8 +121,10 @@ export class Workspace {
     const rawPreds = db.predictions(run.id)
     const detectedAt = runTime(run.created)
     const edits = activeEdits(await readJournal(root), detectedAt)
-    const { records, warnings } = await buildRecords(root, db.imageNames(run.id), rawPreds, edits)
+    const version = this.lastVersion + 1
+    const { records, warnings } = await buildRecords(root, db.imageNames(run.id), rawPreds, edits, version)
     const classSet = await buildClassSet(db.classNames(run.id), maloiPath, configPath, warnings)
+    this.lastVersion = version
     this.open = {
       root,
       runId: run.id,

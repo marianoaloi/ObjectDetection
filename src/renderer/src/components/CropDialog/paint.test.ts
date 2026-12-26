@@ -6,9 +6,9 @@ const WIDE = { width: 200, height: 100 }
 describe('displayedToSourcePoint', () => {
   it.each([
     [0, { x: 20, y: 30 }, { x: 20, y: 30 }],
-    [90, { x: 100, y: 0 }, { x: 0, y: 0 }],
+    [90, { x: 100, y: 10 }, { x: 60, y: 50 }],
     [180, { x: 200, y: 100 }, { x: 0, y: 0 }],
-    [-90, { x: 0, y: 200 }, { x: 0, y: 0 }],
+    [-90, { x: 100, y: 90 }, { x: 60, y: 50 }],
     [45, { x: 100, y: 50 }, { x: 100, y: 50 }]
   ])('rotation %i', (deg, shown, expected) => {
     const p = displayedToSourcePoint(shown, WIDE, deg)
