@@ -1,7 +1,8 @@
 import type { IpcMainInvokeEvent } from 'electron'
-import { IPC_CHANNELS, type FileFilter } from '../../shared/ipc'
+import { IPC_CHANNELS, type CreateDatabaseRequest, type FileFilter } from '../../shared/ipc'
 import type { SessionState, Split } from '../../shared/domain'
 import type { PathApprovals } from '../services/approvals'
+import type { DatabaseCreator } from '../services/createDatabase'
 import { loadSession, saveSession } from '../services/session'
 import type { Workspace } from '../services/workspace'
 import { handle, type IpcMainLike } from './handle'
@@ -11,6 +12,7 @@ export interface IpcDeps {
   ipc: IpcMainLike
   isTrusted: (event: IpcMainInvokeEvent) => boolean
   workspace: Workspace
+  creator: DatabaseCreator
   approvals: PathApprovals
   userDataDir: string
   pickFolder: (title: string) => Promise<string | null>
@@ -39,6 +41,9 @@ export function registerIpc(d: IpcDeps): void {
   on(IPC_CHANNELS.editImage, S.editImageSchema, (req: Parameters<Workspace['editImage']>[0]) => d.workspace.editImage(req))
   on(IPC_CHANNELS.undo, S.noArgsSchema, () => d.workspace.undo())
   on(IPC_CHANNELS.journal, S.noArgsSchema, () => d.workspace.journal())
+  on(IPC_CHANNELS.readModelConfig, S.readModelConfigSchema, (configPath: string) => d.creator.readConfig(configPath))
+  on(IPC_CHANNELS.createDatabase, S.createDatabaseSchema, (req: CreateDatabaseRequest) => d.creator.create(req))
+  on(IPC_CHANNELS.cancelCreateDatabase, S.noArgsSchema, () => d.creator.cancel())
   on(IPC_CHANNELS.loadSession, S.noArgsSchema, () => loadSession(d.userDataDir))
   on(IPC_CHANNELS.saveSession, S.saveSessionSchema, (state: SessionState) => saveSession(d.userDataDir, state))
 }

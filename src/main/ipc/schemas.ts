@@ -47,5 +47,9 @@ export const editImageSchema = z.tuple([
     })
   })
 ])
+export const readModelConfigSchema = z.tuple([path])
+export const createDatabaseSchema = z.tuple([
+  z.object({ root: path, configPath: path, conf: unit.min(0.01), iouThr: unit.min(0.01) })
+])
 export const noArgsSchema = z.tuple([])
 export const saveSessionSchema = z.tuple([sessionSchema])

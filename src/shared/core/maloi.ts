@@ -102,6 +102,9 @@ export function parseMaloiText(text: string): ParsedMaloi {
   return { classNames, groups, focus, unfocus, onnx, warnings }
 }
 
+/** Larger ids in a config.config are typing mistakes: they would make a huge list of unnamed classes. */
+const MAX_CLASSES = 10_000
+
 export interface ClassKeyEntry {
   id: number
   name: string
@@ -125,6 +128,20 @@ export function parseClassConfigText(text: string): ClassKeyEntry[] {
     out.push(key ? { id: e.id, name: e.class.trim(), key } : { id: e.id, name: e.class.trim() })
   }
   return out
+}
+
+/** Class names by id, gaps filled with "class <id>"; the first entry of a repeated id wins. */
+export function classNamesOf(entries: readonly ClassKeyEntry[]): string[] {
+  const byId = new Map<number, string>()
+  for (const e of entries) if (e.id < MAX_CLASSES && !byId.has(e.id)) byId.set(e.id, e.name)
+  return Array.from({ length: Math.max(-1, ...byId.keys()) + 1 }, (_, id) => byId.get(id) ?? `class ${id}`)
+}
+
+/** The "onnxModel" path of a config.config as written there, or null when it has none. */
+export function parseOnnxModel(text: string): string | null {
+  const doc: unknown = JSON.parse(text)
+  const model = isRecord(doc) && typeof doc.onnxModel === 'string' ? doc.onnxModel.trim() : ''
+  return model === '' ? null : model
 }
 
 /**

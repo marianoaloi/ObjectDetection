@@ -1,6 +1,7 @@
 /**
  * The IPC contract between renderer and main. The preload exposes `window.api: ObjDetApi`
- * (contextBridge); each method maps 1:1 to an `ipcMain.handle` channel in IPC_CHANNELS.
+ * (contextBridge); each method maps 1:1 to an `ipcMain.handle` channel in IPC_CHANNELS
+ * (onCreateProgress is the one event, sent by main).
  *
  * Main validates every request at the boundary (zod) and never trusts renderer paths: a path the
  * renderer sends must be one main itself handed out (picked in a dialog, or inside the open root).
@@ -51,6 +52,37 @@ export interface EditImageRequest {
   edit: ImageEdit
 }
 
+/** What a config.config says about the model: used by "Create database". */
+export interface ModelConfig {
+  /** Class names by id. */
+  classNames: string[]
+  /** Absolute path of its "onnxModel". */
+  modelPath: string
+}
+
+export interface CreateDatabaseRequest {
+  /** Dataset folder with images/ and labels/; compare_results.db is created (or gets a new run) there. */
+  root: string
+  /** The config.config with the class names and the ONNX model. */
+  configPath: string
+  /** Minimum confidence of a detection, 0..1. */
+  conf: number
+  /** Minimum IoU to pair a label box with a detection, 0..1. */
+  iouThr: number
+}
+
+export interface CreateProgress {
+  done: number
+  total: number
+}
+
+export interface CreateDatabaseResult {
+  runId: number
+  nImages: number
+  /** Non-fatal problems (unreadable images, class count mismatch, ...). */
+  warnings: string[]
+}
+
 export interface UndoResult {
   /** The entry that was reverted, or null when there was nothing to undo. */
   undone: JournalEntry | null
@@ -78,6 +110,14 @@ export interface ObjDetApi {
   undo(): Promise<UndoResult>
   /** The journal of the open dataset, oldest first. */
   journal(): Promise<JournalEntry[]>
+  /** Class names and ONNX model of a config.config picked by the user; rejects when unusable. */
+  readModelConfig(configPath: string): Promise<ModelConfig>
+  /** Detects every image with the ONNX model and adds the comparison to compare_results.db; null when cancelled. */
+  createDatabase(request: CreateDatabaseRequest): Promise<CreateDatabaseResult | null>
+  /** Stops the running createDatabase (nothing is written). */
+  cancelCreateDatabase(): Promise<void>
+  /** Progress of createDatabase; returns the unsubscribe function. */
+  onCreateProgress(listener: (progress: CreateProgress) => void): () => void
   loadSession(): Promise<SessionState | null>
   saveSession(state: SessionState): Promise<void>
 }
@@ -92,6 +132,10 @@ export const IPC_CHANNELS = {
   editImage: 'objdet:editImage',
   undo: 'objdet:undo',
   journal: 'objdet:journal',
+  readModelConfig: 'objdet:readModelConfig',
+  createDatabase: 'objdet:createDatabase',
+  cancelCreateDatabase: 'objdet:cancelCreateDatabase',
+  onCreateProgress: 'objdet:createProgress',
   loadSession: 'objdet:loadSession',
   saveSession: 'objdet:saveSession'
 } as const satisfies Record<keyof ObjDetApi, string>

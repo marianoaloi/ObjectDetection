@@ -13,6 +13,10 @@ export function createApiStub(): { [K in keyof ObjDetApi]: ReturnType<typeof vi.
     editImage: vi.fn().mockRejectedValue(new Error('editImage not stubbed')),
     undo: vi.fn().mockResolvedValue({ undone: null, record: null }),
     journal: vi.fn().mockResolvedValue([]),
+    readModelConfig: vi.fn().mockRejectedValue(new Error('readModelConfig not stubbed')),
+    createDatabase: vi.fn().mockRejectedValue(new Error('createDatabase not stubbed')),
+    cancelCreateDatabase: vi.fn().mockResolvedValue(undefined),
+    onCreateProgress: vi.fn().mockReturnValue(() => undefined),
     loadSession: vi.fn().mockResolvedValue(null),
     saveSession: vi.fn().mockResolvedValue(undefined)
   }

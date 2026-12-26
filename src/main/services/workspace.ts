@@ -26,6 +26,8 @@ interface Open {
   root: string
   runId: number
   classCount: number
+  /** When the run's detection was made (ms); image edits up to then are already in its predictions. */
+  detectedAt: number
   /** Predictions as stored in compare_results.db (normalized to the original images). */
   rawPreds: ReadonlyMap<string, PredBox[]>
   records: Map<string, ImageRecord>
@@ -40,6 +42,11 @@ export class Workspace {
     const run = this.tail.then(task, task)
     this.tail = run.catch(() => undefined)
     return run
+  }
+
+  /** Runs a job that must not overlap any change to the dataset files. */
+  exclusive<T>(task: () => Promise<T>): Promise<T> {
+    return this.serial(task)
   }
 
   constructor(private readonly approvals: PathApprovals) {}
@@ -109,13 +116,15 @@ export class Workspace {
     if (runs.length === 0) throw new Error('compare_results.db has no runs.')
     const run = runs.find((r) => r.id === wantedRun) ?? runs[runs.length - 1]
     const rawPreds = db.predictions(run.id)
-    const edits = activeEdits(await readJournal(root))
+    const detectedAt = runTime(run.created)
+    const edits = activeEdits(await readJournal(root), detectedAt)
     const { records, warnings } = await buildRecords(root, db.imageNames(run.id), rawPreds, edits)
     const classSet = await buildClassSet(db.classNames(run.id), maloiPath, configPath, warnings)
     this.open = {
       root,
       runId: run.id,
       classCount: classSet.classes.length,
+      detectedAt,
       rawPreds,
       records: new Map(records.map((r) => [r.name, r]))
     }
@@ -196,7 +205,7 @@ export class Workspace {
 
   /** Re-fits the predictions of `record` (normalized to the original image) over its active edits. */
   private async refit(root: string, record: ImageRecord): Promise<ImageRecord> {
-    const steps = activeEdits(await readJournal(root)).get(record.name)
+    const steps = activeEdits(await readJournal(root), this.require().detectedAt).get(record.name)
     return { ...record, preds: fitPreds(this.require().rawPreds.get(record.name) ?? [], steps) }
   }
 
@@ -205,10 +214,15 @@ export class Workspace {
   }
 
   private async undoNow(): Promise<UndoResult> {
-    const { root } = this.require()
+    const { root, detectedAt } = this.require()
     const entries = await readJournal(root)
     const entry = latestUndoable(entries)
     if (!entry) return { undone: null, record: null }
+    if (entry.kind === 'edit' && Date.parse(entry.at) <= detectedAt) {
+      throw new Error(
+        `Cannot undo the image edit of "${entry.name}": this database run was made after it, so its predictions belong to the edited image. The original is in tmp/bkp.`
+      )
+    }
     const record = this.record(entry.name)
     const reverted = await this.revert(root, entry, record).catch((error: unknown) => {
       const what =
@@ -256,6 +270,12 @@ export class Workspace {
   async journal(): Promise<JournalEntry[]> {
     return readJournal(this.require().root)
   }
+}
+
+/** `runs.created` (SQLite UTC text, "YYYY-MM-DD HH:MM:SS[.sss]") in ms; 0 when it cannot be read. */
+function runTime(created: string): number {
+  const ms = Date.parse(`${created.trim().replace(' ', 'T')}Z`)
+  return Number.isNaN(ms) ? 0 : ms
 }
 
 async function restoreLabel(path: string, before: string | null): Promise<void> {

@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { useAppDispatch, useAppSelector, useAppStore } from '../store/hooks'
@@ -9,6 +9,7 @@ import {
 } from '../features/review/reviewSlice'
 import { selectActiveRow, selectPosition, selectVisibleRows } from '../features/review/selectors'
 import { editImageOf, goNext, goPrev, moveCurrent, saveAndMove, saveLabel, undoLast } from '../features/review/thunks'
+import CreateDatabaseDialog from './CreateDatabaseDialog'
 import EditDialog from './EditDialog'
 import FilterBar from './FilterBar'
 import Footer from './Footer'
@@ -27,6 +28,7 @@ export default function ReviewScreen() {
   const position = useAppSelector(selectPosition)
   const classNameOf = useAppSelector(selectClassNameFn)
   const editOpen = review.editOpen
+  const [createOpen, setCreateOpen] = useState(false)
 
   const run = useCallback(
     (action: TriageAction): void => {
@@ -44,16 +46,16 @@ export default function ReviewScreen() {
     },
     [dispatch, store]
   )
-  useTriageKeys(!editOpen, run)
+  useTriageKeys(!editOpen && !createOpen, run)
 
   const editRow = editOpen ? selectActiveRow(store.getState()) : null
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 1, gap: 1 }}>
-      <Header />
+      <Header onCreateDatabase={() => setCreateOpen(true)} />
       {status === 'loading' && <Typography>Loading dataset…</Typography>}
       {status === 'error' && <Typography color="error">{error}</Typography>}
-      {status === 'idle' && <Typography sx={{ p: 2 }}>Open a dataset folder (the one with compare_results.db).</Typography>}
+      {status === 'idle' && <Typography sx={{ p: 2 }}>Use the menu to open a dataset folder (the one with compare_results.db) or to create a database.</Typography>}
       {classSet !== null && (
         <>
           {review.showStats && <StatsPanel />}
@@ -91,6 +93,7 @@ export default function ReviewScreen() {
           onEditImage={(boxes, edit) => dispatch(editImageOf(editRow.name, boxes, edit))}
         />
       )}
+      {createOpen && <CreateDatabaseDialog onClose={() => setCreateOpen(false)} />}
       <span hidden data-testid="position">{position}</span>
     </Box>
   )

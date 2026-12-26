@@ -1,6 +1,6 @@
 /** Side effects of the review screen: every disk change goes through window.api (main does it). */
 import type { GtBox, ImageEdit, Split } from '@shared/domain'
-import type { OpenDatasetRequest } from '@shared/ipc'
+import type { CreateDatabaseResult, OpenDatasetRequest } from '@shared/ipc'
 import type { AppDispatch, RootState } from '../../store/store'
 import { datasetFailed, datasetLoaded, datasetLoading, recordUpdated } from '../dataset/datasetSlice'
 import { errorMessage, toastPushed } from '../notifications/notificationsSlice'
@@ -21,6 +21,7 @@ const FILE_FILTERS = {
   maloi: [{ name: 'Class set (.maloi)', extensions: ['maloi'] }],
   config: [{ name: 'Config (config.config)', extensions: ['config'] }]
 }
+export const CONFIG_FILTER = FILE_FILTERS.config
 
 const toast = (severity: 'error' | 'info' | 'success' | 'warning', message: string) =>
   toastPushed({ severity, message })
@@ -110,6 +111,17 @@ export const chooseClassFile =
     } catch (error: unknown) {
       dispatch(toast('error', errorMessage(error)))
     }
+  }
+
+/** Opens the run "Create database" just wrote, keeping the .maloi when it is the dataset already open. */
+export const openCreated =
+  (root: string, configPath: string, created: CreateDatabaseResult): AppThunk =>
+  async (dispatch, getState) => {
+    const { dataset } = getState()
+    const maloiPath = dataset.root === root ? (dataset.classSet?.maloiPath ?? null) : null
+    dispatch(toast('success', `Database created: ${String(created.nImages)} images compared.`))
+    for (const warning of created.warnings) dispatch(toast('warning', warning))
+    await dispatch(openDataset({ root, configPath, maloiPath, runId: created.runId }))
   }
 
 /** After a change to image `name` (now at list position `was`): stay on it, or let the next take its place. */

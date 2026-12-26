@@ -100,12 +100,15 @@ async function endsWithoutNewline(handle: Awaited<ReturnType<typeof open>>): Pro
   return buffer[0] !== 0x0a
 }
 
-/** Active (not undone) 'edit' entries per image name, in journal order, as the steps applyEdits folds. */
-export function activeEdits(entries: readonly JournalEntry[]): Map<string, Array<{ edit: ImageEdit; size: Size }>> {
+/**
+ * Active (not undone) 'edit' entries per image name, in journal order, as the steps applyEdits folds.
+ * Only those made after `since` (ms): a run detected later already saw the edited image.
+ */
+export function activeEdits(entries: readonly JournalEntry[], since = 0): Map<string, Array<{ edit: ImageEdit; size: Size }>> {
   const reverted = new Set(entries.flatMap((e) => (e.undoes ? [e.undoes] : [])))
   const byName = new Map<string, Array<{ edit: ImageEdit; size: Size }>>()
   for (const e of entries) {
-    if (e.kind !== 'edit' || !e.edit || !e.size || reverted.has(e.id)) continue
+    if (e.kind !== 'edit' || !e.edit || !e.size || reverted.has(e.id) || Date.parse(e.at) <= since) continue
     const steps = byName.get(e.name) ?? []
     steps.push({ edit: e.edit, size: e.size })
     byName.set(e.name, steps)

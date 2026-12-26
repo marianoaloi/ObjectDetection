@@ -12,7 +12,7 @@ import {
   type PredBox,
   type Split
 } from '../../shared/domain'
-import { mergeClassKeys, parseClassConfigText, parseMaloiText } from '../../shared/core/maloi'
+import { classNamesOf, mergeClassKeys, parseClassConfigText, parseMaloiText } from '../../shared/core/maloi'
 import { parseYoloLabel } from '../../shared/core/yolo'
 import { isErrno, readTextIfExists } from './fsutil'
 import { imagePathFor, labelPathFor } from './labels'
@@ -132,6 +132,12 @@ export async function buildClassSet(
     warnings.push(...parsed.warnings)
   }
   const config = configPath ? parseClassConfigText((await readTextIfExists(configPath)) ?? '') : []
+  // A run only names the classes it saw; without a .maloi the config names the others.
+  if (!maloiPath) {
+    classNamesOf(config).forEach((name, id) => {
+      if (names[id] === undefined || names[id] === `class ${id}`) names[id] = name
+    })
+  }
   const merged = mergeClassKeys(names, config)
   warnings.push(...merged.warnings)
   return { classes: merged.classes, groups, focus, unfocus, maloiPath, configPath }

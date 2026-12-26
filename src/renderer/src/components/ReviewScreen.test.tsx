@@ -16,6 +16,11 @@ function shiftClickImage(): void {
   fireEvent.click(firstImagePanel(), { shiftKey: true })
 }
 
+async function pickMenuItem(name: string): Promise<void> {
+  await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name }))
+}
+
 vi.mock('react-konva', () => ({
   Stage: () => null, Layer: () => null, Rect: () => null, Group: () => null,
   Image: () => null, Label: () => null, Tag: () => null, Text: () => null
@@ -80,14 +85,15 @@ describe('ReviewScreen', () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     expect(screen.getByTestId('stats-panel')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Hide analysis/ }))
+    await pickMenuItem('Hide analysis')
     expect(screen.queryByTestId('stats-panel')).not.toBeInTheDocument()
     expect(screen.getByTestId('filter-count')).toHaveTextContent('3 of 4 images')
-    // the clicked button must not keep focus: Space is "next image", not "press the button again"
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    // the menu button must not keep focus: Space is "next image", not "press the button again"
     await userEvent.keyboard(' ')
     expect(await screen.findByText(/b\.jpg\s+\[pending\]\s+2\/3/)).toBeInTheDocument()
     expect(screen.queryByTestId('stats-panel')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Show analysis/ }))
+    await pickMenuItem('Show analysis')
     expect(screen.getByTestId('stats-panel')).toBeInTheDocument()
   })
 

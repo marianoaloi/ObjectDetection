@@ -1,11 +1,7 @@
 import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import ExpandLess from '@mui/icons-material/ExpandLess'
-import ExpandMore from '@mui/icons-material/ExpandMore'
-import { useAppDispatch, useAppSelector } from '../store/hooks'
-import { statsToggled } from '../features/review/reviewSlice'
-import { chooseClassFile, chooseDataset } from '../features/review/thunks'
+import { useAppSelector } from '../store/hooks'
+import MainMenu from './MainMenu'
 import { RESULT_COLORS } from './shapes'
 
 /** Label, colour, dashed, tooltip. */
@@ -17,35 +13,13 @@ const LEGEND: ReadonlyArray<[string, string, boolean, string]> = [
   ['False positive', RESULT_COLORS.false_positive, true, 'Box predicted by the model where the label has none']
 ]
 
-export default function Header() {
-  const dispatch = useAppDispatch()
-  const { runs, runId, root } = useAppSelector((s) => s.dataset)
-  const hasClasses = useAppSelector((s) => s.dataset.classSet !== null)
-  const showStats = useAppSelector((s) => s.review.showStats)
+export default function Header({ onCreateDatabase }: { onCreateDatabase: () => void }) {
+  const { runs, runId } = useAppSelector((s) => s.dataset)
   const run = runs.find((r) => r.id === runId)
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+      <MainMenu onCreateDatabase={onCreateDatabase} />
       <Typography variant="h6">Object Detection</Typography>
-      <Button variant="contained" title="Choose the dataset folder: the one with compare_results.db, images and labels"
-        onClick={(e) => { e.currentTarget.blur(); void dispatch(chooseDataset()) }}>Open Dataset</Button>
-      <Button variant="outlined" title="Load the class names, groups and focus classes from a .maloi file (open a dataset first)"
-        disabled={root === null} onClick={(e) => { e.currentTarget.blur(); void dispatch(chooseClassFile('maloi')) }}>
-        Load .maloi
-      </Button>
-      <Button variant="outlined" title="Load the keyboard shortcut of each class from a config.config file (open a dataset first)"
-        disabled={root === null} onClick={(e) => { e.currentTarget.blur(); void dispatch(chooseClassFile('config')) }}>
-        Load Config
-      </Button>
-      {hasClasses && (
-        <Button
-          variant="text"
-          title="Show or hide the per-class statistics and the confused pairs"
-          startIcon={showStats ? <ExpandLess /> : <ExpandMore />}
-          onClick={(e) => { e.currentTarget.blur(); dispatch(statsToggled()) }}
-        >
-          {showStats ? 'Hide analysis' : 'Show analysis'}
-        </Button>
-      )}
       {run !== undefined && (
         <Typography data-testid="run-info"
           title="Model weights of this test run · minimum confidence of a prediction · minimum overlap (IoU) for a prediction to match a label box"

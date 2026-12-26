@@ -2,9 +2,11 @@ import { join } from 'node:path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
 import icon from '../../build/icon.png?asset'
+import { IPC_CHANNELS } from '../shared/ipc'
 import { registerIpc } from './ipc/register'
 import { registerImageProtocol, registerImageScheme } from './protocol/register'
 import { PathApprovals } from './services/approvals'
+import { DatabaseCreator } from './services/createDatabase'
 import { pickFile, pickFolder } from './services/dialogs'
 import { Workspace } from './services/workspace'
 
@@ -81,12 +83,22 @@ async function onReady(): Promise<void> {
   const userDataDir = app.getPath('userData')
   const approvals = await PathApprovals.load(join(userDataDir, 'approvals.json'))
   const workspace = new Workspace(approvals)
+  const creator = new DatabaseCreator({
+    approvals,
+    exclusive: (task) => workspace.exclusive(task),
+    onProgress: (progress) => {
+      if (mainWindow !== null && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_CHANNELS.onCreateProgress, progress)
+      }
+    }
+  })
   registerImageProtocol(() => workspace.root)
   registerIpc({
     ipc: ipcMain,
     isTrusted: (event) =>
       mainWindow !== null && event.sender === mainWindow.webContents && isAppFrame(event.senderFrame?.url ?? ''),
     workspace,
+    creator,
     approvals,
     userDataDir,
     pickFolder: (title) => pickFolder(mainWindow, title),
