@@ -26,10 +26,10 @@ export default function Footer() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        {btn('OK → train', 'A/←', 'The image is good: move it and its label to the train folder', () => void dispatch(moveCurrent('train')))}
+        {btn('OK → train', 'F/←', 'The image is good: move it and its label to the train folder', () => void dispatch(moveCurrent('train')))}
         {btn('Test', 'D', 'Move the image and its label to the test folder', () => void dispatch(moveCurrent('test')))}
         {btn('Validation', 'V', 'Move the image and its label to the validation folder', () => void dispatch(moveCurrent('validation')))}
-        {btn('R', 'F/→', 'Reinforce: move the image and its label to the R folder', () => void dispatch(moveCurrent('R')))}
+        {btn('R', 'Z/→', 'Reinforce: move the image and its label to the R folder', () => void dispatch(moveCurrent('R')))}
         {btn('Skip', 'Space/↓', 'Go to the next image without moving this one', () => dispatch(goNext()))}
         {btn('Back', '↑', 'Go back to the previous image in the list', () => dispatch(goPrev()))}
         {btn('Undo', 'Ctrl+Z', 'Undo the last change on disk: a move, a label save or an image edit', () => void dispatch(undoLast()), false)}

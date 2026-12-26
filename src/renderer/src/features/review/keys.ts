@@ -19,7 +19,7 @@ export interface KeyLike {
 
 /** Every key the triage screen owns, upper-cased, for class-key collision checks. */
 export const TRIAGE_KEYS: readonly string[] = [
-  'A', 'F', 'D', 'V', 'H', 'E', 'ARROWLEFT', 'ARROWRIGHT', 'ARROWDOWN', 'ARROWUP',
+  'F', 'Z', 'D', 'V', 'H', 'E', 'ARROWLEFT', 'ARROWRIGHT', 'ARROWDOWN', 'ARROWUP',
   ' ', 'BACKSPACE', 'ENTER', '1', '2', '3', '4'
 ]
 
@@ -28,10 +28,10 @@ export function actionForKey(event: KeyLike): TriageAction | null {
   if (event.altKey || event.metaKey) return null
   if (event.ctrlKey) return key === 'z' ? { kind: 'undo' } : null
   switch (key) {
-    case 'a':
+    case 'f':
     case 'ArrowLeft':
       return { kind: 'move', to: 'train' }
-    case 'f':
+    case 'z':
     case 'ArrowRight':
       return { kind: 'move', to: 'R' }
     case 'd':

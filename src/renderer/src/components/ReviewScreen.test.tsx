@@ -51,11 +51,11 @@ describe('ReviewScreen', () => {
     expect(screen.getByText(/OK → train/)).toBeInTheDocument()
   })
 
-  it('A moves the current image to train and the next one takes its place', async () => {
+  it('F moves the current image to train and the next one takes its place', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     api().moveImage.mockResolvedValue(record('a.jpg', 'train', [], [], 1))
-    await userEvent.keyboard('a')
+    await userEvent.keyboard('f')
     await waitFor(() => expect(api().moveImage).toHaveBeenCalledWith({ name: 'a.jpg', to: 'train' }))
     expect(await screen.findByText(/b\.jpg\s+\[pending\]\s+1\/2/)).toBeInTheDocument()
   })
@@ -75,7 +75,7 @@ describe('ReviewScreen', () => {
     shiftClickImage()
     expect(await screen.findByText(/Edit label: a\.jpg/)).toBeInTheDocument()
     expect(screen.getByText(/Class keys also used by triage/)).toBeInTheDocument()
-    await userEvent.keyboard('f')
+    await userEvent.keyboard('z')
     expect(api().moveImage).not.toHaveBeenCalled()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
@@ -119,13 +119,13 @@ describe('ReviewScreen', () => {
     expect(fireEvent.wheel(scroll, { deltaY: -100 })).toBe(true)
   })
 
-  it('in the edit dialog A sends the image to train once (no save when unchanged), even if held', async () => {
+  it('in the edit dialog F sends the image to train once (no save when unchanged), even if held', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     api().moveImage.mockResolvedValue(record('a.jpg', 'train', [], [], 1))
     shiftClickImage()
     await screen.findByText(/Edit label: a\.jpg/)
-    await userEvent.keyboard('{a>3/}')
+    await userEvent.keyboard('{f>3/}')
     await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
     expect(api().saveLabel).not.toHaveBeenCalled()
     expect(api().moveImage).toHaveBeenCalledTimes(1)

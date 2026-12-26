@@ -105,15 +105,15 @@ describe('edit zoom', () => {
     expect(dialogKeyAction({ key: '0', ...e }, map)).toEqual({ kind: 'zoom', dir: 0 })
     expect(dialogKeyAction({ key: '+', ...e, ctrlKey: false }, map)).toBeNull()
   })
-  it('maps A to save + train (over a class using A) and Ctrl+D to save + test', () => {
+  it('maps F to save + train (over a class using F) and Ctrl+D to save + test', () => {
     const e = { ctrlKey: false, metaKey: false, altKey: false }
-    const map = new Map([['A', 4], ['D', 1]])
-    expect(dialogKeyAction({ key: 'a', ...e }, map)).toEqual({ kind: 'saveMove', to: 'train' })
-    expect(dialogKeyAction({ key: 'A', ...e }, map)).toEqual({ kind: 'saveMove', to: 'train' })
+    const map = new Map([['F', 4], ['D', 1]])
+    expect(dialogKeyAction({ key: 'f', ...e }, map)).toEqual({ kind: 'saveMove', to: 'train' })
+    expect(dialogKeyAction({ key: 'F', ...e }, map)).toEqual({ kind: 'saveMove', to: 'train' })
     expect(dialogKeyAction({ key: 'd', ...e, ctrlKey: true }, map)).toEqual({ kind: 'saveMove', to: 'test' })
     expect(dialogKeyAction({ key: 'v', ...e, ctrlKey: true }, map)).toEqual({ kind: 'saveMove', to: 'validation' })
     expect(dialogKeyAction({ key: 'd', ...e }, map)).toEqual({ kind: 'class', classId: 1 })
-    expect(dialogKeyAction({ key: 'a', ...e, altKey: true }, map)).toBeNull()
+    expect(dialogKeyAction({ key: 'f', ...e, altKey: true }, map)).toBeNull()
   })
   it('steps through the levels and stays within 1..max', () => {
     expect(stepZoom(1, 1, 8)).toBe(1.25)

@@ -214,7 +214,7 @@ export const editImageOf =
     })
 
 /**
- * Edit dialog A / Ctrl+D: save the label (`gt`, or null when unchanged), close the dialog, then move
+ * Edit dialog F / Ctrl+D: save the label (`gt`, or null when unchanged), close the dialog, then move
  * the image. Nothing moves when the save fails: the dialog stays open with the error toast.
  */
 export const saveAndMove =

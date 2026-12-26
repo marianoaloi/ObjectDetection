@@ -6,9 +6,9 @@ const k = (key: string, extra: object = {}) =>
 
 describe('triage keys', () => {
   it('maps moves', () => {
-    expect(k('a')).toEqual({ kind: 'move', to: 'train' })
+    expect(k('f')).toEqual({ kind: 'move', to: 'train' })
     expect(k('ArrowLeft')).toEqual({ kind: 'move', to: 'train' })
-    expect(k('F')).toEqual({ kind: 'move', to: 'R' })
+    expect(k('Z')).toEqual({ kind: 'move', to: 'R' })
     expect(k('ArrowRight')).toEqual({ kind: 'move', to: 'R' })
     expect(k('d')).toEqual({ kind: 'move', to: 'test' })
     expect(k('v')).toEqual({ kind: 'move', to: 'validation' })
@@ -26,7 +26,8 @@ describe('triage keys', () => {
   })
   it('ignores other keys and modified keys', () => {
     expect(k('s')).toBeNull()
-    expect(k('a', { ctrlKey: true })).toBeNull()
+    expect(k('a')).toBeNull()
+    expect(k('f', { ctrlKey: true })).toBeNull()
     expect(k('d', { altKey: true })).toBeNull()
   })
   it('ignores typing targets, dialogs and button activation', () => {

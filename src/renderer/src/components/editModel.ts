@@ -162,8 +162,8 @@ export type DialogKeyAction =
   /** Hide / show the class map over the image. */
   | { kind: 'toggleMap' }
 
-/** In the dialog A saves + sends to train; it wins over a class that also uses A. */
-export const SAVE_TRAIN_KEY = 'A'
+/** In the dialog F saves + sends to train; it wins over a class that also uses F. */
+export const SAVE_TRAIN_KEY = 'F'
 
 function ctrlKeyAction(key: string): DialogKeyAction | null {
   switch (key.toLowerCase()) {

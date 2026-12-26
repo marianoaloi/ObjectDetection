@@ -16,7 +16,7 @@ import { selectCustomExpr, selectFilteredRows, selectImageRows } from '../featur
 
 /**
  * After a pick, focus must not go back to the select: a focused select swallows the triage keys
- * (A/F/D, Space...), so the review would ignore the first keys after changing a filter.
+ * (F/Z/D, Space...), so the review would ignore the first keys after changing a filter.
  */
 const NO_FOCUS_BACK = { select: { MenuProps: { disableRestoreFocus: true } } } as const
 

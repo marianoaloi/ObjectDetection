@@ -53,7 +53,7 @@ export interface EditDialogProps {
   classes: readonly ClassInfo[]
   /** May return a promise; the dialog takes no other save until it settles. */
   onSave: (boxes: EditState['boxes']) => unknown
-  /** Save (`boxes`, or null when unchanged) and move the image: A = train, Ctrl+D = test. */
+  /** Save (`boxes`, or null when unchanged) and move the image: F = train, Ctrl+D = test. */
   onSaveAndMove: (boxes: EditState['boxes'] | null, to: 'train' | 'test' | 'validation') => unknown
   /** Crop / adjust / rotate the image in place (`boxes`: the current boxes when changed, else null). */
   onEditImage: (boxes: EditState['boxes'] | null, edit: ImageEdit) => unknown
@@ -89,7 +89,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
     () => new Map(classes.flatMap((c) => (c.key === undefined ? [] : [[c.key.toUpperCase(), c.id] as const]))),
     [classes]
   )
-  // A is not a class key in this dialog (see trainKeyClass), so it is left out of this warning
+  // F is not a class key in this dialog (see trainKeyClass), so it is left out of this warning
   const collisions = collidingClassKeys(classes).filter((c) => c.key?.toUpperCase() !== SAVE_TRAIN_KEY)
   const trainKeyClass = classes.find((c) => c.key?.toUpperCase() === SAVE_TRAIN_KEY)
   const dirty = isDirty(record.gt, state.boxes)
@@ -255,7 +255,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
             onClick={() => dispatch({ t: 'preds', record })}>Use predictions as label</Button>
           <Button variant="contained" title="Save the label and close; the image stays in its folder" onClick={save} disabled={!dirty}>Save (Ctrl+S)</Button>
           <Button variant="outlined" title="Save the label, then move the image and its label to the train folder"
-            onClick={() => saveMove('train')}>Save + train (A)</Button>
+            onClick={() => saveMove('train')}>Save + train (F)</Button>
           <Button variant="outlined" title="Save the label, then move the image and its label to the test folder"
             onClick={() => saveMove('test')}>Save + test (Ctrl+D)</Button>
           <Button variant="outlined" title="Save the label, then move the image and its label to the validation folder"
@@ -265,7 +265,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
         </Box>
         {trainKeyClass !== undefined && (
           <Alert severity="warning" sx={{ py: 0 }}>
-            A is Save + train in this dialog, so the class {trainKeyClass.name} has no key here: use its button.
+            F is Save + train in this dialog, so the class {trainKeyClass.name} has no key here: use its button.
           </Alert>
         )}
         {collisions.length > 0 && (
