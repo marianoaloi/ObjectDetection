@@ -1,6 +1,4 @@
 /** Per-class statistics table + confused pairs. Clicking a row/pair sets the review filters. */
-import Box from '@mui/material/Box'
-import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
 import TableHead from '@mui/material/TableHead'
@@ -10,6 +8,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectClassNameFn } from '../features/review/classNames'
 import { selectStats } from '../features/review/selectors'
 import { filtersChanged } from '../features/review/reviewSlice'
+import { ClassNameCell, ClassRow, PairList, PairRow, StatsRoot, StatsTable } from './StatsPanel.styled'
 
 /** Column header and its tooltip. */
 const COLUMNS: ReadonlyArray<[string, string]> = [
@@ -37,8 +36,8 @@ export default function StatsPanel() {
   const keyOf = new Map(classSet.classes.map((c) => [c.id, c.key ?? '']))
 
   return (
-    <Box data-testid="stats-panel" sx={{ display: 'flex', gap: 2, overflow: 'auto', maxHeight: 230 }}>
-      <Table size="small" sx={{ width: 'auto', '& td, & th': { py: 0.25, px: 1 } }}>
+    <StatsRoot data-testid="stats-panel">
+      <StatsTable size="small">
         <TableHead>
           <TableRow>
             {COLUMNS.map(([h, hint]) => (
@@ -51,15 +50,16 @@ export default function StatsPanel() {
             const focus = classSet.focus.includes(c.classId)
             const dim = classSet.unfocus.includes(c.classId)
             return (
-              <TableRow
+              <ClassRow
                 key={c.classId}
+                $focus={focus}
+                $dim={dim}
                 hover
                 selected={filters.classId === c.classId}
                 onClick={() => dispatch(filtersChanged({ classId: c.classId }))}
-                sx={{ cursor: 'pointer', opacity: dim ? 0.45 : 1, ...(focus ? { fontWeight: 700, bgcolor: 'rgba(108,182,255,0.08)' } : {}) }}
               >
                 <TableCell>{keyOf.get(c.classId)}</TableCell>
-                <TableCell sx={{ fontWeight: focus ? 700 : 400 }}>{nameOf(c.classId)}</TableCell>
+                <ClassNameCell $focus={focus}>{nameOf(c.classId)}</ClassNameCell>
                 <TableCell>{c.images}</TableCell>
                 <TableCell>{f1(c.imagesPct)}</TableCell>
                 <TableCell>{c.nGt}</TableCell>
@@ -68,41 +68,39 @@ export default function StatsPanel() {
                 <TableCell>{f1(c.missedPct)}</TableCell>
                 <TableCell>{c.falsePositive}</TableCell>
                 <TableCell>{c.avgConfCorrect === null ? '-' : c.avgConfCorrect.toFixed(2)}</TableCell>
-              </TableRow>
+              </ClassRow>
             )
           })}
-          <TableRow
+          <ClassRow
             hover
             selected={filters.classId === 'none'}
             onClick={() => dispatch(filtersChanged({ classId: 'none', classSource: 'gt' }))}
-            sx={{ cursor: 'pointer' }}
           >
             <TableCell />
             <TableCell title="Images whose label has no box. Click to show only these images">No class</TableCell>
             <TableCell>{stats.noClassImages}</TableCell>
             <TableCell>{f1(stats.noClassPct)}</TableCell>
             <TableCell colSpan={6} />
-          </TableRow>
+          </ClassRow>
         </TableBody>
-      </Table>
-      <Box sx={{ minWidth: 190 }}>
+      </StatsTable>
+      <PairList>
         <Typography variant="subtitle2"
           title="Boxes where the model chose another class: label class → predicted class, number of boxes, average confidence">Confused (gt → pred, n, avg conf)</Typography>
         {stats.pairs.length === 0 && <Typography variant="caption">none</Typography>}
         {stats.pairs.map((p) => (
-          <Typography
+          <PairRow
             key={`${String(p.gtClassId)}-${String(p.predClassId)}`}
             variant="body2"
             title="Click to show the images with confused boxes of the label class"
-            sx={{ cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}
             onClick={() =>
               dispatch(filtersChanged({ classId: p.gtClassId, classSource: 'gt', result: 'confused' }))
             }
           >
             {nameOf(p.gtClassId)} → {nameOf(p.predClassId)} · {p.n} · {p.avgConf.toFixed(2)}
-          </Typography>
+          </PairRow>
         ))}
-      </Box>
-    </Box>
+      </PairList>
+    </StatsRoot>
   )
 }

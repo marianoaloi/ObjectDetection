@@ -1,11 +1,11 @@
 /** One panel of the strip: loads the image, fits it, draws GT (solid) and predictions (dashed). */
 import { useMemo } from 'react'
-import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { toImageUrl } from '@shared/imageUrl'
 import type { ImageRow } from '../features/review/filtering'
 import BoxStage from './BoxStage'
 import { fitScale, useElementSize, useLoadedImage } from './hooks'
+import { FileCaption, ImageArea, PanelRoot } from './ImagePanel.styled'
 import { buildShapes, type ClassNames } from './shapes'
 
 export interface ImagePanelProps {
@@ -32,17 +32,14 @@ export default function ImagePanel(props: ImagePanelProps) {
     [row.rows, classNameOf, showGt, showPred, hideTags]
   )
   return (
-    <Box
+    <PanelRoot
       data-testid="image-panel"
+      $active={active}
       onClick={(e) => (e.shiftKey ? onEdit() : onActivate())}
       // Shift+click would otherwise extend a text selection across the page
       onMouseDown={(e) => { if (e.shiftKey) e.preventDefault() }}
-      sx={{
-        flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: '#000',
-        border: 2, borderColor: active ? 'primary.main' : 'transparent', overflow: 'hidden'
-      }}
     >
-      <Box ref={ref} sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <ImageArea ref={ref}>
         {path === null && <Typography color="error">Image not found on disk</Typography>}
         {image !== null && source.width > 0 && (
           <BoxStage
@@ -52,10 +49,10 @@ export default function ImagePanel(props: ImagePanelProps) {
             shapes={shapes}
           />
         )}
-      </Box>
-      <Typography variant="caption" noWrap title="File name · folder. Click the image to select it, Shift+click to edit it" sx={{ px: 0.5, bgcolor: 'rgba(0,0,0,0.65)' }}>
+      </ImageArea>
+      <FileCaption variant="caption" noWrap title="File name · folder. Click the image to select it, Shift+click to edit it">
         {row.name} · {row.record.split}
-      </Typography>
-    </Box>
+      </FileCaption>
+    </PanelRoot>
   )
 }

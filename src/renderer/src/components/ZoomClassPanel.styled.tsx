@@ -61,6 +61,10 @@ export const BoxRow = styled(Box)(({ theme }) => `
     border-radius: ${String(Number(theme.shape.borderRadius) * 0.5)}px;
     cursor: pointer;
 
+    &[aria-selected="true"] {
+        background-color: rgba(255, 255, 255, 0.25);
+    }
+
     &:hover {
         background-color: rgba(255, 255, 255, 0.15);
     }

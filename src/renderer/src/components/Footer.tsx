@@ -1,4 +1,3 @@
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
@@ -8,6 +7,7 @@ import { descriptionLine } from '../features/review/filtering'
 import { editOpened, hideTagsToggled, showGtSet, showPredSet } from '../features/review/reviewSlice'
 import { selectCurrentRow, selectFilteredRows, selectPosition } from '../features/review/selectors'
 import { goNext, goPrev, moveCurrent, undoLast } from '../features/review/thunks'
+import { ActionRow, Description, FooterRoot } from './Footer.styled'
 
 // A clicked button/checkbox drops focus: a focused one would take Space/Enter away from the triage keys.
 export default function Footer() {
@@ -24,8 +24,8 @@ export default function Footer() {
     </Button>
   )
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+    <FooterRoot>
+      <ActionRow>
         {btn('OK → train', 'F/←', 'The image is good: move it and its label to the train folder', () => void dispatch(moveCurrent('train')))}
         {btn('Test', 'D', 'Move the image and its label to the test folder', () => void dispatch(moveCurrent('test')))}
         {btn('Validation', 'V', 'Move the image and its label to the validation folder', () => void dispatch(moveCurrent('validation')))}
@@ -38,12 +38,11 @@ export default function Footer() {
         <FormControlLabel title="Show the predictions: the boxes found by the model (dashed lines)" label="Pred" control={<Checkbox checked={showPred} onChange={(e) => { e.target.blur(); dispatch(showPredSet(e.target.checked)) }} />} />
         <FormControlLabel title="Hide the class names written on the boxes" label="Hide tags (H)" control={<Checkbox checked={hideTags} onChange={(e) => { e.target.blur(); dispatch(hideTagsToggled()) }} />} />
         {busy > 0 && <Typography variant="caption">saving…</Typography>}
-      </Box>
-      <Typography data-testid="description"
-        title="File name, folder, position in the list, score, number of label (GT) and predicted boxes, and the comparison results"
-        sx={{ fontFamily: 'monospace' }}>
+      </ActionRow>
+      <Description data-testid="description"
+        title="File name, folder, position in the list, score, number of label (GT) and predicted boxes, and the comparison results">
         {descriptionLine(row, position, total)}
-      </Typography>
-    </Box>
+      </Description>
+    </FooterRoot>
   )
 }

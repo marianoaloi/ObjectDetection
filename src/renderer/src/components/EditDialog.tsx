@@ -1,16 +1,17 @@
 /** Fullscreen label editor: re-class, draw, delete GT boxes; predictions are shown read-only. */
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
-import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
 import type { ClassInfo, ImageEdit, ImageRecord, PredBox } from '@shared/domain'
 import { toImageUrl } from '@shared/imageUrl'
 import { collidingClassKeys } from '../features/review/keys'
 import BoxStage from './BoxStage'
 import CropDialog from './CropDialog'
+import {
+  ClassButtonRow, DialogLayout, ImageArea, ImageRow, KeyWarning, Scroller, Spacer, StageBox, Title, TitleBar, ZoomLabel,
+  ZoomSlider
+} from './EditDialog.styled'
 import ZoomClassPanel from './ZoomClassPanel'
 import {
   applyClass, clampZoom, copyPrediction, deleteBoxes, deleteSelected, dialogKeyAction, focusPoint, initEdit, isDirty,
@@ -248,9 +249,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
 
   return (
     <Dialog open fullScreen onClose={onCancel} aria-label="Edit label">
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 1, gap: 1 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="h6" sx={{ flex: 1 }}>Edit label: {record.name}</Typography>
+      <DialogLayout>
+        <TitleBar>
+          <Title variant="h6">Edit label: {record.name}</Title>
           <Button title="Replace all the label boxes with the boxes predicted by the model"
             onClick={() => dispatch({ t: 'preds', record })}>Use predictions as label</Button>
           <Button variant="contained" title="Save the label and close; the image stays in its folder" onClick={save} disabled={!dirty}>Save (Ctrl+S)</Button>
@@ -262,24 +263,24 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
             onClick={() => saveMove('validation')}>Save + validation (Ctrl+V)</Button>
           <Button variant="outlined" title="Crop the image, or adjust its brightness, contrast and rotation" onClick={openCrop} disabled={!canCrop}>Crop (Ctrl+X)</Button>
           <Button title="Close without saving the changes to the label" onClick={onCancel}>Cancel (Esc)</Button>
-        </Box>
+        </TitleBar>
         {trainKeyClass !== undefined && (
-          <Alert severity="warning" sx={{ py: 0 }}>
+          <KeyWarning severity="warning">
             F is Save + train in this dialog, so the class {trainKeyClass.name} has no key here: use its button.
-          </Alert>
+          </KeyWarning>
         )}
         {collisions.length > 0 && (
-          <Alert severity="warning" sx={{ py: 0 }}>
+          <KeyWarning severity="warning">
             Class keys also used by triage: {collisions.map((c) => `${c.key ?? ''} = ${c.name}`).join(', ')}.
             Inside this dialog the class key wins.
-          </Alert>
+          </KeyWarning>
         )}
-        <Box sx={{ display: 'flex', flex: 1, minHeight: 0, gap: 1 }}>
-          <Box ref={ref} sx={{ flex: 1, minWidth: 0, position: 'relative', bgcolor: '#000' }}>
-            <Box
+        <ImageRow>
+          <ImageArea ref={ref}>
+            <Scroller
               ref={setScroller}
               data-testid="edit-scroll"
-              sx={{ position: 'absolute', inset: 0, overflow: 'auto', display: 'flex', cursor: panning ? 'grabbing' : undefined }}
+              $panning={panning}
               // Shift + drag moves the image. Capture phase: the press never reaches the box drawing.
               onPointerDownCapture={(e) => {
                 if (!e.shiftKey || e.button !== 0 || scroller === null) return
@@ -311,8 +312,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
               }}
             >
               {image !== null && source.width > 0 && (
-                // margin auto centres a small view and still lets a zoomed one scroll from its edge
-                <Box ref={stageBox} sx={{ m: 'auto', flexShrink: 0 }}>
+                <StageBox ref={stageBox}>
                   <BoxStage
                     image={image}
                     width={viewW}
@@ -324,9 +324,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
                     onMove={(p) => dispatch({ t: 'move', ...p })}
                     onRelease={() => dispatch({ t: 'release', view: { width: viewW, height: viewH } })}
                   />
-                </Box>
+                </StageBox>
               )}
-            </Box>
+            </Scroller>
             {!mapHidden && <ZoomClassPanel
               boxes={state.boxes}
               classes={classes}
@@ -348,14 +348,14 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
                 } else dispatch({ t: 'select', id: box.id })
               }}
             />}
-          </Box>
-        </Box>
+          </ImageArea>
+        </ImageRow>
         <Typography variant="caption" color="text.secondary">
           Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel zooms at the mouse;
           Ctrl +/− zooms on the selected box. Shift + drag moves the image. Shift+click a model box copies it into the label. In the panel: click picks, Shift+click deletes.
           Ctrl+X crops / adjusts / rotates the image (the boxes follow the crop). Ctrl+H hides / shows the class map.
         </Typography>
-        <Box data-testid="edit-class-row" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
+        <ClassButtonRow data-testid="edit-class-row">
           {classes.map((c) => (
             <Button key={c.id} size="small" variant="outlined" title={`Give the class ${c.name} to the selected or newly drawn box`}
               onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'class', classId: c.id }) }}
@@ -366,16 +366,16 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
           <Button size="small" color="error" title="Remove the selected box from the label (Delete key)"
             onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'delete' }) }}
             disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
-          <Box sx={{ flex: 1 }} />
+          <Spacer />
           <Button size="small" title="Show or hide the list of classes and boxes over the image"
             onClick={(e) => { e.currentTarget.blur(); toggleMap() }}>
             {mapHidden ? 'Show class map' : 'Hide class map'} (Ctrl+H)
           </Button>
-          <Typography variant="caption" data-testid="zoom-label"
-            title="Current zoom. Ctrl + wheel zooms at the mouse, Ctrl +/− zooms on the selected box, Ctrl 0 fits the image" sx={{ whiteSpace: 'nowrap' }}>
+          <ZoomLabel variant="caption" data-testid="zoom-label"
+            title="Current zoom. Ctrl + wheel zooms at the mouse, Ctrl +/− zooms on the selected box, Ctrl 0 fits the image">
             Zoom {Math.round(zoom * 100)}% (Ctrl 0 fits)
-          </Typography>
-          <Slider
+          </ZoomLabel>
+          <ZoomSlider
             size="small"
             aria-label="Zoom"
             title="Drag to zoom the image in or out"
@@ -387,12 +387,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
             valueLabelDisplay="auto"
             valueLabelFormat={(v) => `${String(Math.round(v * 100))}%`}
             onChange={(_e, v) => changeZoom(Array.isArray(v) ? (v[0] ?? MIN_ZOOM) : v)}
-            // Room for the thumb's hit area and value label at max: overflowing the dialog toggles a scrollbar,
-            // which resizes the view, moves maxZoom and the thumb, and so makes the whole screen shake.
-            sx={{ mx: 4, width: 200 }}
           />
-        </Box>
-      </Box>
+        </ClassButtonRow>
+      </DialogLayout>
       {canCrop && (
         <CropDialog
           open={cropOpen}

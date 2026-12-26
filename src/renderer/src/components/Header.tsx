@@ -1,6 +1,6 @@
-import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { useAppSelector } from '../store/hooks'
+import { HeaderRoot, Legend, LegendItem, LegendSwatch, RunInfo } from './Header.styled'
 import MainMenu from './MainMenu'
 import { RESULT_COLORS } from './shapes'
 
@@ -17,24 +17,23 @@ export default function Header({ onCreateDatabase }: { onCreateDatabase: () => v
   const { runs, runId } = useAppSelector((s) => s.dataset)
   const run = runs.find((r) => r.id === runId)
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+    <HeaderRoot>
       <MainMenu onCreateDatabase={onCreateDatabase} />
       <Typography variant="h6">Object Detection</Typography>
       {run !== undefined && (
-        <Typography data-testid="run-info"
-          title="Model weights of this test run · minimum confidence of a prediction · minimum overlap (IoU) for a prediction to match a label box"
-          sx={{ fontFamily: 'monospace' }}>
+        <RunInfo data-testid="run-info"
+          title="Model weights of this test run · minimum confidence of a prediction · minimum overlap (IoU) for a prediction to match a label box">
           {run.weights} · conf ≥ {run.conf} · IoU ≥ {run.iouThr}
-        </Typography>
+        </RunInfo>
       )}
-      <Box sx={{ display: 'flex', gap: 1.5, ml: 'auto' }}>
+      <Legend>
         {LEGEND.map(([label, color, dashed, hint]) => (
-          <Box key={label} title={hint} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Box sx={{ width: 14, height: 10, border: `2px ${dashed ? 'dashed' : 'solid'} ${color}` }} />
+          <LegendItem key={label} title={hint}>
+            <LegendSwatch $color={color} $dashed={dashed} />
             <Typography variant="caption">{label}</Typography>
-          </Box>
+          </LegendItem>
         ))}
-      </Box>
-    </Box>
+      </Legend>
+    </HeaderRoot>
   )
 }

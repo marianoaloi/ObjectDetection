@@ -4,17 +4,14 @@
  * edit dialog behind never sees the keys); a neutral result counts as cancel.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import Typography from '@mui/material/Typography'
 import type { ImageEdit } from '@shared/domain'
 import { useElementSize, useLoadedImage } from '../hooks'
 import { buildImageEdit, NEUTRAL_BRIGHTNESS, NEUTRAL_CONTRAST, NEUTRAL_ROTATION, NEUTRAL_SLIDERS, type SliderValues } from './adjustments'
 import { displayedSize, displayedToSource, fitScale, sourceToDisplayed, viewToImageRect, type FloatRect } from './cropMath'
+import { DialogLayout, Note, PictureArea, Spacer, Title } from './CropDialog.styled'
 import CropSliders from './CropSliders'
 import CropStage from './CropStage'
 import { clampRect, isNeutralEdit, type Size } from './geometry'
@@ -117,15 +114,12 @@ export default function CropDialog({ open, image, title, onAccept, onCancel }: C
 
   return (
     <Dialog open={open} onClose={onCancel} maxWidth={false} aria-labelledby="crop-dialog-title">
-      <Box sx={{ width: '92vw', height: '88vh', display: 'flex', flexDirection: 'column' }}>
-        <DialogTitle id="crop-dialog-title" sx={{ pb: 1 }}>
+      <DialogLayout>
+        <Title id="crop-dialog-title">
           {title === undefined ? 'Crop' : `Crop ${title}`}
-        </DialogTitle>
+        </Title>
         <CropSliders values={sliders} onChange={setSliders} disabled={hasSelection} />
-        <DialogContent
-          ref={areaRef}
-          sx={{ flex: 1, minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', bgcolor: 'action.hover' }}
-        >
+        <PictureArea ref={areaRef}>
           <CropStage
             image={loaded.image}
             source={source}
@@ -137,22 +131,22 @@ export default function CropDialog({ open, image, title, onAccept, onCancel }: C
             onMove={(p) => setSelection((m) => moveSelection(m, p, scale, display))}
             onRelease={() => setSelection(releaseSelection)}
           />
-        </DialogContent>
+        </PictureArea>
         {loaded.error && (
-          <Typography color="error" sx={{ px: 3 }}>The picture could not be loaded.</Typography>
+          <Note color="error">The picture could not be loaded.</Note>
         )}
-        <Typography variant="caption" color="text.secondary" sx={{ px: 3 }}>
+        <Note variant="caption" color="text.secondary">
           Either crop OR adjust, one at a time. Crop: drag a rectangle (corners resize); Clear selection to use the
           sliders again. Adjust: brightness, contrast and rotation apply to the whole image (the rotation keeps the
           size); double-click a slider to reset it, and reset all three to draw a rectangle.
-        </Typography>
+        </Note>
         <DialogActions>
           <Button title="Remove the crop rectangle, so the sliders can be used again" disabled={!hasSelection} onClick={() => setSelection(() => EMPTY_SELECTION)}>Clear selection</Button>
-          <Box sx={{ flex: 1 }} />
+          <Spacer />
           <Button title="Close without changing the image" onClick={onCancel}>Cancel (Esc)</Button>
           <Button variant="contained" title="Apply the crop or the adjustments to the image file and save the label changes" onClick={accept}>Apply (Enter)</Button>
         </DialogActions>
-      </Box>
+      </DialogLayout>
     </Dialog>
   )
 }

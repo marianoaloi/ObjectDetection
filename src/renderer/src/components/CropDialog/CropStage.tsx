@@ -4,9 +4,9 @@
  * reported in DISPLAYED image pixels; the state machine lives in `selection.ts`.
  */
 import { useMemo, useRef, type PointerEvent } from 'react'
-import Box from '@mui/material/Box'
 import { Group, Image as KonvaImage, Layer, Rect, Stage } from 'react-konva'
 import { displayedSize, type FloatRect, type Point } from './cropMath'
+import { StageRoot } from './CropStage.styled'
 import type { Size } from './geometry'
 import { renderAdjusted, type AdjustParams } from './previewCanvas'
 
@@ -101,10 +101,10 @@ export default function CropStage(props: CropStageProps) {
   }
 
   return (
-    <Box
+    <StageRoot
       ref={wrapper}
       data-testid="crop-stage"
-      sx={{ cursor: 'crosshair', touchAction: 'none', width: view.width, height: view.height }}
+      style={{ width: view.width, height: view.height }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onRelease}
@@ -127,6 +127,6 @@ export default function CropStage(props: CropStageProps) {
         </Layer>
         {selection !== null && <Overlay rect={selection} scale={scale} view={view} />}
       </Stage>
-    </Box>
+    </StageRoot>
   )
 }

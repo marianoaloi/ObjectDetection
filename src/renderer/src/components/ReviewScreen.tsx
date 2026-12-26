@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { useAppDispatch, useAppSelector, useAppStore } from '../store/hooks'
 import { selectClassNameFn } from '../features/review/classNames'
@@ -15,6 +14,7 @@ import FilterBar from './FilterBar'
 import Footer from './Footer'
 import Header from './Header'
 import ImagePanel from './ImagePanel'
+import { Hint, PanelStrip, ScreenRoot } from './ReviewScreen.styled'
 import StatsPanel from './StatsPanel'
 
 export default function ReviewScreen() {
@@ -51,17 +51,17 @@ export default function ReviewScreen() {
   const editRow = editOpen ? selectActiveRow(store.getState()) : null
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 1, gap: 1 }}>
+    <ScreenRoot>
       <Header onCreateDatabase={() => setCreateOpen(true)} />
       {status === 'loading' && <Typography>Loading dataset…</Typography>}
       {status === 'error' && <Typography color="error">{error}</Typography>}
-      {status === 'idle' && <Typography sx={{ p: 2 }}>Use the menu to open a dataset folder (the one with compare_results.db) or to create a database.</Typography>}
+      {status === 'idle' && <Hint>Use the menu to open a dataset folder (the one with compare_results.db) or to create a database.</Hint>}
       {classSet !== null && (
         <>
           {review.showStats && <StatsPanel />}
           <FilterBar />
-          <Box sx={{ display: 'flex', gap: 1, flex: 1, minHeight: 0 }}>
-            {rows.length === 0 && <Typography sx={{ p: 2 }}>No images match the filters.</Typography>}
+          <PanelStrip>
+            {rows.length === 0 && <Hint>No images match the filters.</Hint>}
             {rows.map((row, i) => (
               <ImagePanel
                 key={row.name}
@@ -78,7 +78,7 @@ export default function ReviewScreen() {
                 }}
               />
             ))}
-          </Box>
+          </PanelStrip>
           <Footer />
         </>
       )}
@@ -95,6 +95,6 @@ export default function ReviewScreen() {
       )}
       {createOpen && <CreateDatabaseDialog onClose={() => setCreateOpen(false)} />}
       <span hidden data-testid="position">{position}</span>
-    </Box>
+    </ScreenRoot>
   )
 }

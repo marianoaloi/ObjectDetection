@@ -8,7 +8,6 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import LinearProgress from '@mui/material/LinearProgress'
 import TextField from '@mui/material/TextField'
@@ -17,6 +16,7 @@ import type { CreateProgress, ModelConfig } from '@shared/ipc'
 import { errorMessage } from '../features/notifications/notificationsSlice'
 import { CONFIG_FILTER, openCreated } from '../features/review/thunks'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { Content, ModelInfo, PathRowRoot, PathText, PickButton, Thresholds } from './CreateDatabaseDialog.styled'
 
 /** The defaults of compare_labels.py. */
 const DEFAULT_CONF = '0.25'
@@ -45,12 +45,12 @@ interface PathRowProps {
 
 function PathRow({ label, title, value, disabled, onPick }: PathRowProps) {
   return (
-    <Box title={title} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      <Button variant="outlined" disabled={disabled} onClick={onPick} sx={{ minWidth: 150 }}>{label}</Button>
-      <Typography sx={{ wordBreak: 'break-all' }} color={value === null ? 'text.secondary' : 'text.primary'}>
+    <PathRowRoot title={title}>
+      <PickButton variant="outlined" disabled={disabled} onClick={onPick}>{label}</PickButton>
+      <PathText color={value === null ? 'text.secondary' : 'text.primary'}>
         {value ?? 'not chosen'}
-      </Typography>
-    </Box>
+      </PathText>
+    </PathRowRoot>
   )
 }
 
@@ -125,7 +125,7 @@ export default function CreateDatabaseDialog({ onClose }: { onClose: () => void 
   return (
     <Dialog open onClose={() => { if (!running) onClose() }} maxWidth="md" fullWidth disableRestoreFocus aria-labelledby="create-db-title">
       <DialogTitle id="create-db-title">Create database</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Content>
         <Typography color="text.secondary">
           Runs the ONNX model over every image and compares what it finds with the labels (GT). The result is saved in
           compare_results.db in the dataset folder; if the file exists, a new run is added and the old ones are kept.
@@ -138,19 +138,19 @@ export default function CreateDatabaseDialog({ onClose }: { onClose: () => void 
             setReads((n) => n + 1)
           })} />
         {config !== null && (
-          <Box data-testid="model-config" sx={{ pl: 1, borderLeft: 2, borderColor: 'divider' }}>
-            <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>Model: {config.modelPath}</Typography>
+          <ModelInfo data-testid="model-config">
+            <PathText variant="body2">Model: {config.modelPath}</PathText>
             <Typography variant="body2">{config.classNames.length} classes: {config.classNames.join(', ')}</Typography>
-          </Box>
+          </ModelInfo>
         )}
-        <Box sx={{ display: 'flex', gap: 2, pt: 0.5 }}>
+        <Thresholds>
           <TextField label="Confidence" value={conf} disabled={running} error={confValue === null}
             title="Ignore detections below this confidence (0.01 to 1)" helperText={confValue === null ? '0.01 to 1' : undefined}
             onChange={(e) => setConf(e.target.value)} />
           <TextField label="IoU" value={iou} disabled={running} error={iouValue === null}
             title="Minimum overlap for a detection to match a label box (0.01 to 1)" helperText={iouValue === null ? '0.01 to 1' : undefined}
             onChange={(e) => setIou(e.target.value)} />
-        </Box>
+        </Thresholds>
         {running && (
           <Box>
             <LinearProgress
@@ -166,7 +166,7 @@ export default function CreateDatabaseDialog({ onClose }: { onClose: () => void 
           </Box>
         )}
         {error !== null && <Alert severity="error">{error}</Alert>}
-      </DialogContent>
+      </Content>
       <DialogActions>
         <Button onClick={cancel} disabled={cancelling && running} title={running ? 'Stop; nothing is saved' : 'Close without creating anything'}>
           Cancel

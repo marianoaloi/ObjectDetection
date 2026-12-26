@@ -1,5 +1,4 @@
 /** Brightness / contrast / rotation sliders of the CropDialog. Double-click resets one slider. */
-import Box from '@mui/material/Box'
 import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
 import {
@@ -15,6 +14,7 @@ import {
   contrastLabel,
   type SliderValues
 } from './adjustments'
+import { SliderRowRoot, SlidersRoot } from './CropSliders.styled'
 
 interface Props {
   values: SliderValues
@@ -41,7 +41,7 @@ interface RowProps {
 function SliderRow(props: RowProps) {
   const { label, hint, value, display, min, max, step, neutral, marks, disabled, onValue } = props
   return (
-    <Box title={hint} sx={{ flex: 1, minWidth: 180, px: 1 }}>
+    <SliderRowRoot title={hint}>
       <Typography variant="caption" id={`crop-${label}`}>
         {label}: {display}
       </Typography>
@@ -57,14 +57,14 @@ function SliderRow(props: RowProps) {
         onChange={(_, v) => onValue(Array.isArray(v) ? (v[0] ?? neutral) : v)}
         onDoubleClick={() => onValue(neutral)}
       />
-    </Box>
+    </SliderRowRoot>
   )
 }
 
 export default function CropSliders({ values, onChange, disabled = false }: Props) {
   const set = (patch: Partial<SliderValues>): void => onChange({ ...values, ...patch })
   return (
-    <Box sx={{ display: 'flex', gap: 2, px: 2, flexWrap: 'wrap' }}>
+    <SlidersRoot>
       <SliderRow
         label="Brightness"
         hint="Make the whole image lighter or darker. Double-click resets it"
@@ -102,6 +102,6 @@ export default function CropSliders({ values, onChange, disabled = false }: Prop
         disabled={disabled}
         onValue={(rotation) => set({ rotation })}
       />
-    </Box>
+    </SlidersRoot>
   )
 }

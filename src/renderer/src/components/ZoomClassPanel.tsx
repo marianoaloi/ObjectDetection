@@ -90,7 +90,6 @@ export default function ZoomClassPanel({
                     role="button"
                     tabIndex={-1}
                     aria-selected={box.id === selectedId}
-                    sx={box.id === selectedId ? { bgcolor: 'rgba(255, 255, 255, 0.25)' } : undefined}
                     onMouseEnter={() => onHoverBox(box.id)}
                     onMouseLeave={() => onHoverBox(null)}
                     onClick={(event) => onPickBox(box, event.shiftKey)}

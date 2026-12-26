@@ -4,6 +4,7 @@
  */
 import { useRef, type PointerEvent } from 'react'
 import { Group, Image as KonvaImage, Label, Layer, Rect, Stage, Tag, Text } from 'react-konva'
+import { StageRoot } from './BoxStage.styled'
 import { toViewRect, type Shape } from './shapes'
 
 export interface NormPoint {
@@ -41,10 +42,11 @@ export default function BoxStage(props: BoxStageProps) {
     }
   }
   return (
-    <div
+    <StageRoot
       ref={wrapper}
       data-testid="box-stage"
-      style={{ width, height, touchAction: 'none', cursor: interactive ? 'crosshair' : 'default' }}
+      $interactive={interactive}
+      style={{ width, height }}
       onPointerDown={(e) => {
         if (!interactive || e.button !== 0) return
         e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -100,6 +102,6 @@ export default function BoxStage(props: BoxStageProps) {
           )}
         </Layer>
       </Stage>
-    </div>
+    </StageRoot>
   )
 }
