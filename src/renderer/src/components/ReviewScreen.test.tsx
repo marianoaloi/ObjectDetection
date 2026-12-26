@@ -81,20 +81,21 @@ describe('ReviewScreen', () => {
     await waitFor(() => expect(screen.queryByText(/Edit label/)).not.toBeInTheDocument())
   })
 
-  it('Hide analysis removes the stats panel and Show analysis brings it back', async () => {
+  it('Hide analysis and filters removes both, keeps the filters active, and Show brings them back', async () => {
     setup()
     await screen.findByText(/a\.jpg\s+\[pending\]/)
     expect(screen.getByTestId('stats-panel')).toBeInTheDocument()
-    await pickMenuItem('Hide analysis')
+    await pickMenuItem('Hide analysis and filters')
     expect(screen.queryByTestId('stats-panel')).not.toBeInTheDocument()
-    expect(screen.getByTestId('filter-count')).toHaveTextContent('3 of 4 images')
+    expect(screen.queryByTestId('filter-bar')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     // the menu button must not keep focus: Space is "next image", not "press the button again"
     await userEvent.keyboard(' ')
     expect(await screen.findByText(/b\.jpg\s+\[pending\]\s+2\/3/)).toBeInTheDocument()
     expect(screen.queryByTestId('stats-panel')).not.toBeInTheDocument()
-    await pickMenuItem('Show analysis')
+    await pickMenuItem('Show analysis and filters')
     expect(screen.getByTestId('stats-panel')).toBeInTheDocument()
+    expect(screen.getByTestId('filter-count')).toHaveTextContent('3 of 4 images')
   })
 
   it('triage keys work right after picking a filter option', async () => {
