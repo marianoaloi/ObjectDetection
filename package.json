@@ -20,7 +20,8 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dist:win": "npm run build && electron-builder --win"
   },
   "dependencies": {
     "sharp": "^0.35.6"
@@ -42,6 +43,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
     "electron": "^44.7.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^5.0.0",
     "jsdom": "^29.1.1",
     "konva": "^10.8.0",

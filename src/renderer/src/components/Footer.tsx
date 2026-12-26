@@ -27,9 +27,9 @@ export default function Footer() {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         {btn('OK → train', 'A/←', () => void dispatch(moveCurrent('train')))}
-        {btn('R', 'F/→', () => void dispatch(moveCurrent('R')))}
         {btn('Test', 'D', () => void dispatch(moveCurrent('test')))}
         {btn('Validation', 'V', () => void dispatch(moveCurrent('validation')))}
+        {btn('R', 'F/→', () => void dispatch(moveCurrent('R')))}
         {btn('Skip', 'Space/↓', () => dispatch(goNext()))}
         {btn('Back', '↑', () => dispatch(goPrev()))}
         {btn('Undo', 'Ctrl+Z', () => void dispatch(undoLast()), false)}

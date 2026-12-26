@@ -378,7 +378,9 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
             valueLabelDisplay="auto"
             valueLabelFormat={(v) => `${String(Math.round(v * 100))}%`}
             onChange={(_e, v) => changeZoom(Array.isArray(v) ? (v[0] ?? MIN_ZOOM) : v)}
-            sx={{ mx: 1.5, width: 200 }}
+            // Room for the thumb's hit area and value label at max: overflowing the dialog toggles a scrollbar,
+            // which resizes the view, moves maxZoom and the thumb, and so makes the whole screen shake.
+            sx={{ mx: 4, width: 200 }}
           />
         </Box>
       </Box>

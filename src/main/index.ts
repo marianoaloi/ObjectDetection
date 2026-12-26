@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import icon from '../../build/icon.png?asset'
 import { registerIpc } from './ipc/register'
 import { registerImageProtocol, registerImageScheme } from './protocol/register'
 import { PathApprovals } from './services/approvals'
@@ -45,6 +46,7 @@ function createMainWindow(): BrowserWindow {
     show: false,
     backgroundColor: WINDOW_BACKGROUND,
     title: 'ObjectDetection',
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
