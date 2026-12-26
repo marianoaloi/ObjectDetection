@@ -17,8 +17,8 @@ export default function Footer() {
   const total = useAppSelector(selectFilteredRows).length
   const position = useAppSelector(selectPosition)
   const has = row !== null
-  const btn = (label: string, hint: string, run: () => void, disabled = !has) => (
-    <Button key={label} variant="outlined" tabIndex={-1} disabled={disabled}
+  const btn = (label: string, hint: string, title: string, run: () => void, disabled = !has) => (
+    <Button key={label} title={title} variant="outlined" tabIndex={-1} disabled={disabled}
       onClick={(e) => { e.currentTarget.blur(); run() }}>
       {label}&nbsp;<Typography component="span" variant="caption" color="text.secondary">{hint}</Typography>
     </Button>
@@ -26,20 +26,22 @@ export default function Footer() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        {btn('OK → train', 'A/←', () => void dispatch(moveCurrent('train')))}
-        {btn('Test', 'D', () => void dispatch(moveCurrent('test')))}
-        {btn('Validation', 'V', () => void dispatch(moveCurrent('validation')))}
-        {btn('R', 'F/→', () => void dispatch(moveCurrent('R')))}
-        {btn('Skip', 'Space/↓', () => dispatch(goNext()))}
-        {btn('Back', '↑', () => dispatch(goPrev()))}
-        {btn('Undo', 'Ctrl+Z', () => void dispatch(undoLast()), false)}
-        {btn('Edit', 'Shift+click', () => dispatch(editOpened()))}
-        <FormControlLabel label="GT" control={<Checkbox checked={showGt} onChange={(e) => { e.target.blur(); dispatch(showGtSet(e.target.checked)) }} />} />
-        <FormControlLabel label="Pred" control={<Checkbox checked={showPred} onChange={(e) => { e.target.blur(); dispatch(showPredSet(e.target.checked)) }} />} />
-        <FormControlLabel label="Hide tags (H)" control={<Checkbox checked={hideTags} onChange={(e) => { e.target.blur(); dispatch(hideTagsToggled()) }} />} />
+        {btn('OK → train', 'A/←', 'The image is good: move it and its label to the train folder', () => void dispatch(moveCurrent('train')))}
+        {btn('Test', 'D', 'Move the image and its label to the test folder', () => void dispatch(moveCurrent('test')))}
+        {btn('Validation', 'V', 'Move the image and its label to the validation folder', () => void dispatch(moveCurrent('validation')))}
+        {btn('R', 'F/→', 'Reinforce: move the image and its label to the R folder', () => void dispatch(moveCurrent('R')))}
+        {btn('Skip', 'Space/↓', 'Go to the next image without moving this one', () => dispatch(goNext()))}
+        {btn('Back', '↑', 'Go back to the previous image in the list', () => dispatch(goPrev()))}
+        {btn('Undo', 'Ctrl+Z', 'Undo the last change on disk: a move, a label save or an image edit', () => void dispatch(undoLast()), false)}
+        {btn('Edit', 'Shift+click', 'Open the editor to fix the label boxes or crop and adjust the image', () => dispatch(editOpened()))}
+        <FormControlLabel title="Show the ground truth: the boxes saved in the label file (solid lines)" label="GT" control={<Checkbox checked={showGt} onChange={(e) => { e.target.blur(); dispatch(showGtSet(e.target.checked)) }} />} />
+        <FormControlLabel title="Show the predictions: the boxes found by the model (dashed lines)" label="Pred" control={<Checkbox checked={showPred} onChange={(e) => { e.target.blur(); dispatch(showPredSet(e.target.checked)) }} />} />
+        <FormControlLabel title="Hide the class names written on the boxes" label="Hide tags (H)" control={<Checkbox checked={hideTags} onChange={(e) => { e.target.blur(); dispatch(hideTagsToggled()) }} />} />
         {busy > 0 && <Typography variant="caption">saving…</Typography>}
       </Box>
-      <Typography data-testid="description" sx={{ fontFamily: 'monospace' }}>
+      <Typography data-testid="description"
+        title="File name, folder, position in the list, score, number of label (GT) and predicted boxes, and the comparison results"
+        sx={{ fontFamily: 'monospace' }}>
         {descriptionLine(row, position, total)}
       </Typography>
     </Box>

@@ -53,7 +53,7 @@ export default function ImagePanel(props: ImagePanelProps) {
           />
         )}
       </Box>
-      <Typography variant="caption" noWrap sx={{ px: 0.5, bgcolor: 'rgba(0,0,0,0.65)' }}>
+      <Typography variant="caption" noWrap title="File name · folder. Click the image to select it, Shift+click to edit it" sx={{ px: 0.5, bgcolor: 'rgba(0,0,0,0.65)' }}>
         {row.name} · {row.record.split}
       </Typography>
     </Box>

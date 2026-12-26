@@ -56,6 +56,7 @@ export default function ZoomClassPanel({
           <Box key={entry.id}>
             <ClassRow
               data-testid="edit-class-item"
+              title="Click selects the first box of this class; Shift+click deletes all its boxes"
               role="button"
               tabIndex={-1}
               onMouseEnter={() => onHoverGroup(entry.id)}
@@ -64,6 +65,7 @@ export default function ZoomClassPanel({
             >
               <ExpandToggleButton
                 aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                title={isExpanded ? 'Hide the boxes of this class in the list' : 'List the boxes of this class'}
                 size="small"
                 tabIndex={-1}
                 onClick={(event) => {
@@ -84,6 +86,7 @@ export default function ZoomClassPanel({
                   <BoxRow
                     key={box.id}
                     data-testid="edit-class-subitem"
+                    title="Click selects this box; Shift+click deletes it"
                     role="button"
                     tabIndex={-1}
                     aria-selected={box.id === selectedId}

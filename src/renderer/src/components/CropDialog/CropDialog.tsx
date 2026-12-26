@@ -147,10 +147,10 @@ export default function CropDialog({ open, image, title, onAccept, onCancel }: C
           size); double-click a slider to reset it, and reset all three to draw a rectangle.
         </Typography>
         <DialogActions>
-          <Button disabled={!hasSelection} onClick={() => setSelection(() => EMPTY_SELECTION)}>Clear selection</Button>
+          <Button title="Remove the crop rectangle, so the sliders can be used again" disabled={!hasSelection} onClick={() => setSelection(() => EMPTY_SELECTION)}>Clear selection</Button>
           <Box sx={{ flex: 1 }} />
-          <Button onClick={onCancel}>Cancel (Esc)</Button>
-          <Button variant="contained" onClick={accept}>Apply (Enter)</Button>
+          <Button title="Close without changing the image" onClick={onCancel}>Cancel (Esc)</Button>
+          <Button variant="contained" title="Apply the crop or the adjustments to the image file and save the label changes" onClick={accept}>Apply (Enter)</Button>
         </DialogActions>
       </Box>
     </Dialog>

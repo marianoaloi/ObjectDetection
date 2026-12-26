@@ -50,7 +50,16 @@ export const theme = createTheme({
       }
     },
     MuiButtonBase: { defaultProps: { disableRipple: true } },
-    MuiButton: { defaultProps: { size: 'small', disableElevation: true } },
+    MuiButton: {
+      defaultProps: { size: 'small', disableElevation: true },
+      styleOverrides: {
+        root: {
+          // A disabled button still shows its tooltip (title), but no hover colour.
+          '&.Mui-disabled': { pointerEvents: 'auto', cursor: 'default' },
+          '&.Mui-disabled:hover': { '--variant-textBg': 'transparent', '--variant-outlinedBg': 'transparent' }
+        }
+      }
+    },
     MuiIconButton: { defaultProps: { size: 'small' } },
     MuiToggleButton: { defaultProps: { size: 'small' } },
     MuiToggleButtonGroup: { defaultProps: { size: 'small' } },

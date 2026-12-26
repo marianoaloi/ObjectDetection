@@ -251,13 +251,17 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', p: 1, gap: 1 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography variant="h6" sx={{ flex: 1 }}>Edit label: {record.name}</Typography>
-          <Button onClick={() => dispatch({ t: 'preds', record })}>Use predictions as label</Button>
-          <Button variant="contained" onClick={save} disabled={!dirty}>Save (Ctrl+S)</Button>
-          <Button variant="outlined" onClick={() => saveMove('train')}>Save + train (A)</Button>
-          <Button variant="outlined" onClick={() => saveMove('test')}>Save + test (Ctrl+D)</Button>
-          <Button variant="outlined" onClick={() => saveMove('validation')}>Save + validation (Ctrl+V)</Button>
-          <Button variant="outlined" onClick={openCrop} disabled={!canCrop}>Crop (Ctrl+X)</Button>
-          <Button onClick={onCancel}>Cancel (Esc)</Button>
+          <Button title="Replace all the label boxes with the boxes predicted by the model"
+            onClick={() => dispatch({ t: 'preds', record })}>Use predictions as label</Button>
+          <Button variant="contained" title="Save the label and close; the image stays in its folder" onClick={save} disabled={!dirty}>Save (Ctrl+S)</Button>
+          <Button variant="outlined" title="Save the label, then move the image and its label to the train folder"
+            onClick={() => saveMove('train')}>Save + train (A)</Button>
+          <Button variant="outlined" title="Save the label, then move the image and its label to the test folder"
+            onClick={() => saveMove('test')}>Save + test (Ctrl+D)</Button>
+          <Button variant="outlined" title="Save the label, then move the image and its label to the validation folder"
+            onClick={() => saveMove('validation')}>Save + validation (Ctrl+V)</Button>
+          <Button variant="outlined" title="Crop the image, or adjust its brightness, contrast and rotation" onClick={openCrop} disabled={!canCrop}>Crop (Ctrl+X)</Button>
+          <Button title="Close without saving the changes to the label" onClick={onCancel}>Cancel (Esc)</Button>
         </Box>
         {trainKeyClass !== undefined && (
           <Alert severity="warning" sx={{ py: 0 }}>
@@ -353,23 +357,28 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
         </Typography>
         <Box data-testid="edit-class-row" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
           {classes.map((c) => (
-            <Button key={c.id} size="small" variant="outlined" onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'class', classId: c.id }) }}
+            <Button key={c.id} size="small" variant="outlined" title={`Give the class ${c.name} to the selected or newly drawn box`}
+              onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'class', classId: c.id }) }}
               disabled={state.pending === null && state.selectedId === null}>
               {c.name}{c.key === undefined ? '' : ` (${c.key})`}
             </Button>
           ))}
-          <Button size="small" color="error" onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'delete' }) }}
+          <Button size="small" color="error" title="Remove the selected box from the label (Delete key)"
+            onClick={(e) => { e.currentTarget.blur(); dispatch({ t: 'delete' }) }}
             disabled={state.pending === null && state.selectedId === null}>Delete box</Button>
           <Box sx={{ flex: 1 }} />
-          <Button size="small" onClick={(e) => { e.currentTarget.blur(); toggleMap() }}>
+          <Button size="small" title="Show or hide the list of classes and boxes over the image"
+            onClick={(e) => { e.currentTarget.blur(); toggleMap() }}>
             {mapHidden ? 'Show class map' : 'Hide class map'} (Ctrl+H)
           </Button>
-          <Typography variant="caption" data-testid="zoom-label" sx={{ whiteSpace: 'nowrap' }}>
+          <Typography variant="caption" data-testid="zoom-label"
+            title="Current zoom. Ctrl + wheel zooms at the mouse, Ctrl +/− zooms on the selected box, Ctrl 0 fits the image" sx={{ whiteSpace: 'nowrap' }}>
             Zoom {Math.round(zoom * 100)}% (Ctrl 0 fits)
           </Typography>
           <Slider
             size="small"
             aria-label="Zoom"
+            title="Drag to zoom the image in or out"
             min={MIN_ZOOM}
             max={maxZoom}
             step={0.05}

@@ -11,6 +11,20 @@ import { selectClassNameFn } from '../features/review/classNames'
 import { selectStats } from '../features/review/selectors'
 import { filtersChanged } from '../features/review/reviewSlice'
 
+/** Column header and its tooltip. */
+const COLUMNS: ReadonlyArray<[string, string]> = [
+  ['Key', 'Keyboard shortcut of the class in the edit dialog'],
+  ['Class', 'Class name. Click a row to show only the images of that class'],
+  ['Images', 'Images with at least one label box of this class'],
+  ['% imgs', 'Share of all the images that contain this class'],
+  ['GT', 'Ground truth: number of label boxes of this class'],
+  ['Recall %', 'Label boxes the model found with the right class'],
+  ['Conf %', 'Label boxes the model confused with another class'],
+  ['Miss %', 'Label boxes the model did not find'],
+  ['FP', 'False positives: predictions of this class where the label has no box'],
+  ['Avg conf', 'Average confidence of the correct predictions (0 to 1)']
+]
+
 const f1 = (n: number): string => n.toFixed(1)
 
 export default function StatsPanel() {
@@ -27,8 +41,8 @@ export default function StatsPanel() {
       <Table size="small" sx={{ width: 'auto', '& td, & th': { py: 0.25, px: 1 } }}>
         <TableHead>
           <TableRow>
-            {['Key', 'Class', 'Images', '% imgs', 'GT', 'Recall %', 'Conf %', 'Miss %', 'FP', 'Avg conf'].map((h) => (
-              <TableCell key={h}>{h}</TableCell>
+            {COLUMNS.map(([h, hint]) => (
+              <TableCell key={h} title={hint}>{h}</TableCell>
             ))}
           </TableRow>
         </TableHead>
@@ -64,7 +78,7 @@ export default function StatsPanel() {
             sx={{ cursor: 'pointer' }}
           >
             <TableCell />
-            <TableCell>No class</TableCell>
+            <TableCell title="Images whose label has no box. Click to show only these images">No class</TableCell>
             <TableCell>{stats.noClassImages}</TableCell>
             <TableCell>{f1(stats.noClassPct)}</TableCell>
             <TableCell colSpan={6} />
@@ -72,12 +86,14 @@ export default function StatsPanel() {
         </TableBody>
       </Table>
       <Box sx={{ minWidth: 190 }}>
-        <Typography variant="subtitle2">Confused (gt → pred, n, avg conf)</Typography>
+        <Typography variant="subtitle2"
+          title="Boxes where the model chose another class: label class → predicted class, number of boxes, average confidence">Confused (gt → pred, n, avg conf)</Typography>
         {stats.pairs.length === 0 && <Typography variant="caption">none</Typography>}
         {stats.pairs.map((p) => (
           <Typography
             key={`${String(p.gtClassId)}-${String(p.predClassId)}`}
             variant="body2"
+            title="Click to show the images with confused boxes of the label class"
             sx={{ cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}
             onClick={() =>
               dispatch(filtersChanged({ classId: p.gtClassId, classSource: 'gt', result: 'confused' }))
