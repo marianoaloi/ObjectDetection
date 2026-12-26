@@ -34,6 +34,8 @@ describe('isNeutralEdit', () => {
     expect(isNeutralEdit(edit({ bright: 0.1 }))).toBe(false)
     expect(isNeutralEdit(edit({ contrast: 1.5 }))).toBe(false)
     expect(isNeutralEdit(edit({ transpose: 45 }))).toBe(false)
+    expect(isNeutralEdit(edit({ paint: [] }))).toBe(true)
+    expect(isNeutralEdit(edit({ paint: [{ size: 4, points: [1, 1] }] }))).toBe(false)
   })
 })
 

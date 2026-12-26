@@ -33,6 +33,8 @@ export function useLoadedImage(url: string | null): { image: HTMLImageElement | 
     if (url === null) return undefined
     let cancelled = false
     const img = new Image()
+    // Without this the image taints a canvas, and the crop preview could not read its pixels.
+    img.crossOrigin = 'anonymous'
     img.onload = () => {
       if (!cancelled) setState({ url, image: img, error: false })
     }

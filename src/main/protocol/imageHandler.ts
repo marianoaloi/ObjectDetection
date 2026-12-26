@@ -32,7 +32,13 @@ export function createImageHandler(getRoot: () => string | null): (request: Requ
       const type = MIME[extname(real.path).toLowerCase()] ?? 'application/octet-stream'
       return new Response(body, {
         status: 200,
-        headers: { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=0, must-revalidate' }
+        headers: {
+          'Content-Type': type,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, max-age=0, must-revalidate',
+          // The crop preview reads the pixels, which a canvas only allows for CORS images. Only the app's own page can load odimg:.
+          'Access-Control-Allow-Origin': '*'
+        }
       })
     } catch {
       return reject(404, 'Not found')

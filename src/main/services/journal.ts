@@ -18,7 +18,8 @@ const editSchema = z.object({
   crop: z.object({ x: num, y: num, w: num, h: num }).nullable(),
   bright: num.nullable(),
   contrast: num.nullable(),
-  transpose: num.nullable()
+  transpose: num.nullable(),
+  paint: z.array(z.object({ size: num, points: z.array(num) })).optional()
 })
 const entrySchema = z.object({
   id: z.string(),

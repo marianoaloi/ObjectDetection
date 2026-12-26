@@ -5,7 +5,7 @@ import { createImageHandler } from './imageHandler'
 /** Must run before app 'ready'. */
 export function registerImageScheme(): void {
   protocol.registerSchemesAsPrivileged([
-    { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }
+    { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }
   ])
 }
 

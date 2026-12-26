@@ -22,6 +22,8 @@ async function pickMenuItem(name: string): Promise<void> {
 }
 
 vi.mock('react-konva', () => ({
+  Circle: () => null,
+  Line: () => null,
   Stage: () => null, Layer: () => null, Rect: () => null, Group: () => null,
   Image: () => null, Label: () => null, Tag: () => null, Text: () => null
 }))
@@ -258,5 +260,32 @@ describe('EditDialog crop', () => {
     expect(api().editImage).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(cropTitle()).not.toBeInTheDocument())
     expect(await screen.findByText(/Edit label: a\.jpg/)).toBeInTheDocument()
+  })
+
+  it('Paint white sends the strokes, Ctrl+Z removes the last one and Enter applies', async () => {
+    await openEdit()
+    api().editImage.mockResolvedValue(record('a.jpg', 'pending', [], [], 1))
+    await userEvent.keyboard('{Control>}x{/Control}')
+    await screen.findByRole('dialog', { name: 'Crop a.jpg' })
+    const stage = screen.getByTestId('crop-stage')
+    const stroke = () => {
+      fireEvent.pointerDown(stage, { button: 0, buttons: 1, clientX: 40, clientY: 40 })
+      fireEvent.pointerMove(stage, { buttons: 1, clientX: 90, clientY: 40 })
+      fireEvent.pointerUp(stage, { button: 0 })
+    }
+    expect(screen.getByRole('button', { name: 'Undo stroke (Ctrl+Z)' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Paint white' }))
+    stroke()
+    stroke()
+    // painting draws no crop rectangle
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeDisabled()
+    await userEvent.keyboard('{Control>}z{/Control}')
+    expect(api().undo).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(api().editImage).toHaveBeenCalledTimes(1))
+    const { edit } = api().editImage.mock.calls[0][0]
+    expect(edit).toMatchObject({ crop: null, bright: null, contrast: null, transpose: null })
+    expect(edit.paint).toHaveLength(1)
+    expect(edit.paint[0].points).toHaveLength(4)
   })
 })

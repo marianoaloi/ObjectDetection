@@ -30,6 +30,14 @@ export const saveLabelSchema = z.tuple([
   })
 ])
 const pixel = z.number().int().min(0).max(1_000_000)
+const strokeSchema = z.object({
+  size: z.number().finite().min(1).max(100_000),
+  points: z
+    .array(z.number().finite().min(-1_000_000).max(1_000_000))
+    .min(2)
+    .max(100_000)
+    .refine((p) => p.length % 2 === 0, { message: 'must be x, y pairs' })
+})
 export const editImageSchema = z.tuple([
   z.object({
     name: imageNameSchema,
@@ -43,7 +51,8 @@ export const editImageSchema = z.tuple([
         .min(-180)
         .max(180)
         .refine((n) => n % 45 === 0, { message: 'must be a multiple of 45' })
-        .nullable()
+        .nullable(),
+      paint: z.array(strokeSchema).max(5000).optional()
     })
   })
 ])

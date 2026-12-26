@@ -1,9 +1,9 @@
 /**
- * Offscreen canvas with the brightness / contrast model applied. The accurate path reads pixels and
- * applies `adjustments.ts`; if the canvas is tainted (an `odimg://` image without CORS headers) it
- * falls back to the 2D `filter` property, which approximates the same model without reading pixels.
+ * Offscreen canvas with the brightness / contrast model of `adjustments.ts` applied to its pixels.
+ * The image must be loaded with CORS (`useLoadedImage` does): a canvas filter would be able to do
+ * without, but it cannot express the model that is written to the file.
  */
-import { applyAdjustmentsToRgba, BRIGHTNESS_GAIN } from './adjustments'
+import { applyAdjustmentsToRgba } from './adjustments'
 
 export interface AdjustParams {
   /** -1..1 */
@@ -14,19 +14,6 @@ export interface AdjustParams {
 
 export function isNeutralAdjust(params: AdjustParams): boolean {
   return params.bright === 0 && params.contrast === 1
-}
-
-function drawFiltered(
-  ctx: CanvasRenderingContext2D,
-  image: CanvasImageSource,
-  w: number,
-  h: number,
-  params: AdjustParams
-): void {
-  const brightness = Math.max(0, 1 + BRIGHTNESS_GAIN * params.bright)
-  ctx.filter = `contrast(${String(Math.max(0, params.contrast))}) brightness(${String(brightness)})`
-  ctx.drawImage(image, 0, 0, w, h)
-  ctx.filter = 'none'
 }
 
 /** `null` when the environment has no 2D canvas (jsdom) or the size is empty. */
@@ -45,14 +32,8 @@ export function renderAdjusted(
   if (ctx === null) return null
   ctx.drawImage(image, 0, 0, w, h)
   if (isNeutralAdjust(params)) return canvas
-  try {
-    const data = ctx.getImageData(0, 0, w, h)
-    applyAdjustmentsToRgba(data.data, params.bright, params.contrast)
-    ctx.putImageData(data, 0, 0)
-  } catch (error: unknown) {
-    if (!(error instanceof DOMException) || error.name !== 'SecurityError') throw error
-    ctx.clearRect(0, 0, w, h)
-    drawFiltered(ctx, image, w, h, params)
-  }
+  const data = ctx.getImageData(0, 0, w, h)
+  applyAdjustmentsToRgba(data.data, params.bright, params.contrast)
+  ctx.putImageData(data, 0, 0)
   return canvas
 }

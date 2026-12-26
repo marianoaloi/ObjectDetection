@@ -58,7 +58,9 @@ export async function buildRecords(
   root: string,
   dbNames: readonly string[],
   preds: ReadonlyMap<string, PredBox[]>,
-  edits: ReadonlyMap<string, EditStep[]> = new Map()
+  edits: ReadonlyMap<string, EditStep[]> = new Map(),
+  /** Version every record starts at. */
+  version = 0
 ): Promise<BuiltRecords> {
   const warnings: string[] = []
   const located = await locateImages(root, warnings)
@@ -71,7 +73,7 @@ export async function buildRecords(
   const records: ImageRecord[] = []
   let skipped = 0
   for (let i = 0; i < names.length; i += READ_BATCH) {
-    const batch = await Promise.all(names.slice(i, i + READ_BATCH).map((n) => makeRecord(root, n, located.get(n), fitPreds(preds.get(n) ?? [], edits.get(n)))))
+    const batch = await Promise.all(names.slice(i, i + READ_BATCH).map((n) => makeRecord(root, n, located.get(n), fitPreds(preds.get(n) ?? [], edits.get(n)), version)))
     for (const item of batch) {
       records.push(item.record)
       skipped += item.skipped
@@ -92,10 +94,11 @@ async function makeRecord(
   root: string,
   name: string,
   loc: Located | undefined,
-  preds: PredBox[]
+  preds: PredBox[],
+  version: number
 ): Promise<{ record: ImageRecord; skipped: number }> {
   const split = loc?.split ?? 'pending'
-  const base: ImageRecord = { name, split, imagePath: loc?.imagePath ?? null, labelPath: null, gt: [], preds, version: 0 }
+  const base: ImageRecord = { name, split, imagePath: loc?.imagePath ?? null, labelPath: null, gt: [], preds, version }
   if (!loc) return { record: base, skipped: 0 }
   const labelPath = labelPathFor(root, split, name)
   const text = await readTextIfExists(labelPath)

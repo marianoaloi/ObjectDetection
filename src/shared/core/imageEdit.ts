@@ -26,7 +26,13 @@ interface Rect {
 const MIN_PIXELS = 1
 
 export function isNeutralEdit(edit: ImageEdit): boolean {
-  return edit.crop === null && (edit.bright ?? 0) === 0 && (edit.contrast ?? 1) === 1 && (edit.transpose ?? 0) === 0
+  return (
+    edit.crop === null &&
+    (edit.bright ?? 0) === 0 &&
+    (edit.contrast ?? 1) === 1 &&
+    (edit.transpose ?? 0) === 0 &&
+    (edit.paint ?? []).length === 0
+  )
 }
 
 /** The crop intersected with the image (VideoEditor validateCrop), or null when it is outside. */

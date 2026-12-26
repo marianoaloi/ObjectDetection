@@ -20,7 +20,8 @@ export function isNeutralEdit(edit: ImageEdit): boolean {
     edit.crop === null &&
     (edit.bright === null || edit.bright === 0) &&
     (edit.contrast === null || edit.contrast === 1) &&
-    (edit.transpose === null || edit.transpose === 0)
+    (edit.transpose === null || edit.transpose === 0) &&
+    (edit.paint ?? []).length === 0
   )
 }
 

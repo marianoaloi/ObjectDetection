@@ -261,7 +261,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
             onClick={() => saveMove('test')}>Save + test (Ctrl+D)</Button>
           <Button variant="outlined" title="Save the label, then move the image and its label to the validation folder"
             onClick={() => saveMove('validation')}>Save + validation (Ctrl+V)</Button>
-          <Button variant="outlined" title="Crop the image, or adjust its brightness, contrast and rotation" onClick={openCrop} disabled={!canCrop}>Crop (Ctrl+X)</Button>
+          <Button variant="outlined" title="Crop the image, adjust its brightness, contrast and rotation, or paint details white" onClick={openCrop} disabled={!canCrop}>Crop (Ctrl+X)</Button>
           <Button title="Close without saving the changes to the label" onClick={onCancel}>Cancel (Esc)</Button>
         </TitleBar>
         {trainKeyClass !== undefined && (
@@ -353,7 +353,7 @@ export default function EditDialog({ record, classes, onSave, onSaveAndMove, onE
         <Typography variant="caption" color="text.secondary">
           Click a box to select, drag to draw, then pick a class. Delete removes. Ctrl + wheel zooms at the mouse;
           Ctrl +/− zooms on the selected box. Shift + drag moves the image. Shift+click a model box copies it into the label. In the panel: click picks, Shift+click deletes.
-          Ctrl+X crops / adjusts / rotates the image (the boxes follow the crop). Ctrl+H hides / shows the class map.
+          Ctrl+X crops / adjusts / rotates / paints white the image (the boxes follow the crop). Ctrl+H hides / shows the class map.
         </Typography>
         <ClassButtonRow data-testid="edit-class-row">
           {classes.map((c) => (
