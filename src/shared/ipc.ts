@@ -102,7 +102,7 @@ export interface ObjDetApi {
   /** Rewrites the image's label file atomically (journaled: the old text is kept for undo). */
   saveLabel(request: SaveLabelRequest): Promise<ImageRecord>
   /**
-   * Crops / adjusts / rotates the image IN PLACE (original bytes kept in <root>/tmp/bkp, journaled
+   * Crops / adjusts / rotates / paints the image IN PLACE (original bytes kept in <root>/tmp/bkp, journaled
    * as 'edit'), and re-fits its label boxes; the returned record also has the predictions re-fitted.
    */
   editImage(request: EditImageRequest): Promise<ImageRecord>

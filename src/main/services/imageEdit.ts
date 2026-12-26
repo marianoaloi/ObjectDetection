@@ -1,5 +1,5 @@
 /**
- * In-place image edits (crop / brightness / contrast / rotate), ported from VideoEditor's
+ * In-place image edits (crop / brightness / contrast / rotate / paint white), ported from VideoEditor's
  * imageOps + imageEdit. Order matters: render everything in memory first (a failure touches
  * nothing), then copy the ORIGINAL bytes to <root>/tmp/bkp/<name> (a numbered name when taken,
  * never overwriting), then write the image atomically, then the label. The journal entry is built
@@ -11,7 +11,7 @@ import { extname, join, parse } from 'node:path'
 import sharp, { type OutputInfo, type Sharp } from 'sharp'
 import { clampCrop, editBoxes, isNeutralEdit } from '../../shared/core/imageEdit'
 import { formatYoloLabel, parseYoloLabel } from '../../shared/core/yolo'
-import type { ImageEdit, JournalEntry, Split } from '../../shared/domain'
+import type { ImageEdit, JournalEntry, PaintStroke, Split } from '../../shared/domain'
 import { atomicWriteFile, isErrno, readTextIfExists } from './fsutil'
 import { imagePathFor, labelPathFor, writeLabelText } from './labels'
 import { newEntry } from './journal'
@@ -135,24 +135,55 @@ function linearAdjust(image: RawImage, contrast: number, beta: number): Promise<
   return realise(fromRaw(image).linear(a, b))
 }
 
+function strokeSvg({ size, points }: PaintStroke): string {
+  // A click without a drag is one point, which a polyline would not draw.
+  if (points.length === 2) return `<circle cx="${String(points[0])}" cy="${String(points[1])}" r="${String(size / 2)}"/>`
+  return (
+    `<polyline points="${points.join(' ')}" fill="none" stroke="#fff" stroke-width="${String(size)}" ` +
+    'stroke-linecap="round" stroke-linejoin="round"/>'
+  )
+}
+
+/** Paints the strokes white (smooth edges). Blended by hand so any channel count works, grey and alpha included. */
+export async function paintWhite(image: RawImage, strokes: readonly PaintStroke[]): Promise<RawImage> {
+  if (strokes.length === 0) return image
+  const { width, height, channels } = image
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" fill="#fff">` +
+    `${strokes.map(strokeSvg).join('')}</svg>`
+  const mask = await sharp(Buffer.from(svg)).ensureAlpha().extractChannel(3).raw().toBuffer()
+  const data = Buffer.from(image.data)
+  for (let i = 0; i < mask.length; i += 1) {
+    const a = mask[i] ?? 0
+    if (a === 0) continue
+    for (let c = i * channels; c < (i + 1) * channels; c += 1) {
+      const v = data[c] ?? 0
+      data[c] = Math.round(v + ((255 - v) * a) / 255)
+    }
+  }
+  return { data, width, height, channels }
+}
+
 async function adjust(image: RawImage, edit: ImageEdit): Promise<RawImage> {
   const contrast = edit.contrast ?? 1
   const beta = 128 * (1 - contrast) + BRIGHTNESS_GAIN * (edit.bright ?? 0) * 255
   let out = image
   if (contrast !== 1 || beta !== 0) out = await linearAdjust(out, contrast, beta)
+  out = await paintWhite(out, edit.paint ?? [])
   // `transpose` is stored as -slider degrees and the slider is clockwise.
   const clockwise = -(edit.transpose ?? 0)
   if (clockwise % 360 !== 0) out = await rotateKeepingCanvas(out, clockwise)
   return out
 }
 
-/** Legacy rule: with a crop only the crop is applied; otherwise brightness/contrast then rotation. */
+/** Legacy rule: with a crop no adjustment is applied; otherwise brightness/contrast then rotation. Paint goes with both. */
 export async function applyEdit(image: RawImage, edit: ImageEdit): Promise<RawImage> {
   if (isNeutralEdit(edit)) throw new Error('Nothing to apply: the edit is neutral.')
   if (edit.crop === null) return adjust(image, edit)
   const rect = clampCrop(edit.crop, image)
   if (rect === null) throw new Error('The crop rectangle is outside the image.')
-  return realise(fromRaw(image).extract({ left: rect.x, top: rect.y, width: rect.w, height: rect.h }))
+  const painted = await paintWhite(image, edit.paint ?? [])
+  return realise(fromRaw(painted).extract({ left: rect.x, top: rect.y, width: rect.w, height: rect.h }))
 }
 
 /** Writes `data` to the first free <bkpDir>/<name>, <stem> (1)<ext>, ... and returns that path. */
@@ -206,7 +237,7 @@ export async function applyImageEdit(root: string, split: Split, name: string, e
   const labelPath = labelPathFor(root, split, name)
   const { original, output, size } = await render(imagePath, edit)
   const before = await readTextIfExists(labelPath)
-  // Brightness / contrast alone do not move boxes: then the label file is left exactly as it is.
+  // Brightness / contrast / paint alone do not move boxes: then the label file is left exactly as it is.
   const movesBoxes = edit.crop !== null || (edit.transpose ?? 0) % 360 !== 0
   const after = before === null || !movesBoxes ? undefined : formatYoloLabel(editBoxes(parseYoloLabel(before).boxes, size, edit))
   const backupPath = await createBackup(root, name, original)

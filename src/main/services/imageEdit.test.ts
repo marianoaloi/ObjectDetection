@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ImageEdit, ImageRecord } from '../../shared/domain'
 import { PathApprovals } from './approvals'
+import { applyEdit, paintWhite, type RawImage } from './imageEdit'
 import { readJournal } from './journal'
 import { makeDatasetRoot, makeTempDir } from './testSupport'
 import { Workspace } from './workspace'
@@ -221,5 +222,60 @@ describe('reopening re-fits predictions over the active edits only', () => {
     expect(centre?.x).toBeCloseTo(0.5, 6)
     expect(centre?.w).toBeCloseTo(0.12, 6)
     expect(centre?.h).toBeCloseTo(20 / 60, 6)
+  })
+})
+
+describe('painting white', () => {
+  const grey = (channels: RawImage['channels'], value = 100): RawImage => ({
+    data: Buffer.alloc(40 * 20 * channels, value), width: 40, height: 20, channels
+  })
+  const at = (img: RawImage, x: number, y: number): number[] => {
+    const i = (y * img.width + x) * img.channels
+    return [...img.data.subarray(i, i + img.channels)]
+  }
+  const LINE = { size: 6, points: [5, 10, 20, 10] }
+  const DOT = { size: 6, points: [32, 10] }
+
+  it('paints lines and single clicks, only under the brush, and keeps the input buffer', async () => {
+    const source = grey(3)
+    const out = await paintWhite(source, [LINE, DOT])
+    expect(at(out, 12, 10)).toEqual([255, 255, 255])
+    expect(at(out, 32, 10)).toEqual([255, 255, 255])
+    expect(at(out, 12, 15)).toEqual([100, 100, 100])
+    expect(at(out, 27, 10)).toEqual([100, 100, 100])
+    expect(at(source, 12, 10)).toEqual([100, 100, 100])
+  })
+
+  it.each([1, 2, 4] as const)('works with %i channels', async (channels) => {
+    const out = await paintWhite(grey(channels), [LINE])
+    expect(out.channels).toBe(channels)
+    expect(at(out, 12, 10)).toEqual(Array(channels).fill(255))
+    expect(at(out, 12, 2)).toEqual(Array(channels).fill(100))
+  })
+
+  it('stays white when the image is darkened, and follows the crop and the rotation', async () => {
+    const dark = await applyEdit(grey(3), { ...NEUTRAL, bright: -0.2, paint: [DOT] })
+    expect(at(dark, 32, 10)).toEqual([255, 255, 255])
+    expect(at(dark, 5, 10)[0]).toBeLessThan(100)
+    const cropped = await applyEdit(grey(3), { ...NEUTRAL, crop: { x: 25, y: 5, w: 15, h: 10 }, paint: [DOT] })
+    expect([cropped.width, cropped.height]).toEqual([15, 10])
+    expect(at(cropped, 7, 5)).toEqual([255, 255, 255])
+    const turned = await applyEdit(grey(3), { ...NEUTRAL, transpose: -180, paint: [DOT] })
+    expect(at(turned, 7, 9)).toEqual([255, 255, 255])
+    expect(at(turned, 32, 10)).toEqual([100, 100, 100])
+  })
+
+  it('writes the file, leaves the label alone, and undo brings the original back', async () => {
+    const edit: ImageEdit = { ...NEUTRAL, paint: [{ size: 20, points: [20, 30, 50, 30] }] }
+    const rec = await ws.editImage({ name: 'a.jpg', edit })
+    const { data, info } = await sharp(readFileSync(imageA())).raw().toBuffer({ resolveWithObject: true })
+    expect([info.width, info.height]).toEqual([100, 60])
+    expect(data[(30 * 100 + 35) * info.channels]).toBeGreaterThan(250)
+    expect(data[(5 * 100 + 90) * info.channels]).toBeLessThan(145)
+    expect(readFileSync(labelA(), 'utf8')).toBe(LABEL_A)
+    expect(rec.gt).toHaveLength(1)
+    expect((await readJournal(root))[0]?.edit).toEqual(edit)
+    await ws.undo()
+    expect(readFileSync(imageA()).equals(original)).toBe(true)
   })
 })

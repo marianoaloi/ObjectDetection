@@ -3,7 +3,7 @@
  * Scales: `bright` = slider / 255, `contrast` = slider / 100, `transpose` = -slider degrees.
  * The slider rotation is degrees CLOCKWISE as previewed.
  */
-import type { ImageEdit } from '@shared/domain'
+import type { ImageEdit, PaintStroke } from '@shared/domain'
 import type { Rect } from './geometry'
 
 export const BRIGHTNESS_MIN = -255
@@ -43,14 +43,15 @@ export function clampSliders(values: SliderValues): SliderValues {
   }
 }
 
-/** Sliders and the selection (already in source pixels) to the edit; neutral fields are `null`. */
-export function buildImageEdit(crop: Rect | null, sliders: SliderValues): ImageEdit {
+/** Sliders, the selection and the paint (both already in source pixels) to the edit; neutral fields are `null`. */
+export function buildImageEdit(crop: Rect | null, sliders: SliderValues, paint: readonly PaintStroke[] = []): ImageEdit {
   const s = clampSliders(sliders)
   return {
     crop,
     bright: s.brightness === NEUTRAL_BRIGHTNESS ? null : s.brightness / 255,
     contrast: s.contrast === NEUTRAL_CONTRAST ? null : s.contrast / 100,
-    transpose: s.rotation === NEUTRAL_ROTATION ? null : 0 - s.rotation
+    transpose: s.rotation === NEUTRAL_ROTATION ? null : 0 - s.rotation,
+    ...(paint.length === 0 ? {} : { paint: [...paint] })
   }
 }
 

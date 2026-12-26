@@ -139,11 +139,20 @@ export interface DatasetSnapshot {
   warnings: string[]
 }
 
+/** One brush stroke painted white, in pixels of the image as displayed (before the edit). */
+export interface PaintStroke {
+  /** Brush diameter. */
+  size: number
+  /** x0, y0, x1, y1, ...: at least one point; may go past the image edges. */
+  points: number[]
+}
+
 /**
  * An image edit from the crop dialog, with the scales of VideoEditor's CropResult. null = unchanged.
  * Legacy rule (VideoEditor imageOps.applyEdit): with a crop ONLY the crop is applied; without one,
  * brightness/contrast and then the rotation are applied, the rotation keeping the canvas size
- * (black corners). Pixel values are of the image as displayed (EXIF orientation applied).
+ * (black corners). Paint combines with both: it is applied after brightness/contrast (so it stays
+ * pure white) and before the crop or the rotation. It never moves boxes. Pixel values are of the image as displayed (EXIF orientation applied).
  */
 export interface ImageEdit {
   /** Integer source pixels; x, y >= 0, w, h >= 1, inside the image. */
@@ -154,6 +163,8 @@ export interface ImageEdit {
   contrast: number | null
   /** -slider degrees: -180..180, a multiple of 45. Positive = counter-clockwise on screen. */
   transpose: number | null
+  /** Details painted white so the training ignores them; absent = none. */
+  paint?: PaintStroke[]
 }
 
 /** One entry of the append-only journal at <root>/tmp/objdet-journal.jsonl. */
