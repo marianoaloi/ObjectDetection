@@ -5,9 +5,10 @@ directories:
 files:
   - out/**/*
   - package.json
-  # onnxruntime-node ships every platform; the installer is Windows x64 only.
-  - "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**"
-  - "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
+  # onnxruntime-node ships every platform; the installers are x64 only, and `win` / `linux`
+  # below each leave out the other one's binaries.
+  - "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**"
+  - "!node_modules/onnxruntime-node/bin/napi-v6/*/arm64/**"
 asarUnpack:
   # Native addons cannot load from inside app.asar: keep sharp and its @img/* binaries on disk.
   - node_modules/sharp/**
@@ -18,6 +19,8 @@ npmRebuild: false
 win:
   executableName: ObjectDetection
   icon: build/icon.ico
+  files:
+    - "!node_modules/onnxruntime-node/bin/napi-v6/linux/**"
   target:
     - target: nsis
       arch: x64
@@ -28,3 +31,13 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+  category: Graphics
+  icon: build/icon.png
+  files:
+    - "!node_modules/onnxruntime-node/bin/napi-v6/win32/**"
+appImage:
+  artifactName: ${productName}-${version}.${ext}
