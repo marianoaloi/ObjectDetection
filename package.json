@@ -13,8 +13,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "npm version patch --no-git-tag-version && electron-vite dev",
+    "build": "npm version minor --no-git-tag-version && electron-vite build",
     "start": "electron-vite preview",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
