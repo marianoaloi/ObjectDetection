@@ -4,7 +4,7 @@
   "author": {
     "name": "Mariano Aloi"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Review YOLO test comparisons (compare_results.db) per image and triage the dataset into train / R / test (Electron + React + Redux Toolkit + TypeScript)",
   "private": true,
   "license": "ISC",
